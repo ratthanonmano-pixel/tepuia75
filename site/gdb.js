@@ -1,0 +1,494 @@
+/* GDB — browser adapter for the Google Apps Script backend (apps-script/Code.gs).
+ *
+ * Mirrors the slice of Claude's `db` / `user` capabilities the app uses, so the app
+ * can swap `claude.use('db')` for GDB.db() and `claude.use('user')` for GDB.user().
+ * Loads Google Identity Services only when GDB.init() runs (never in Claude mode).
+ *
+ *   GDB.init({execUrl, clientId, pollMs?}) -> Promise<void>
+ *   GDB.signIn()        -> Promise<{email,name,admin}>   (rejects: code 'denied' | 'NO_PROMPT' | ...)
+ *   GDB.renderButton(el)   Google's button, for when the one-tap prompt can't show
+ *   GDB.onAuth(cb)         cb('ok' | 'denied' | 'expired')
+ *   GDB.onStatus(cb)       cb('ok' | 'offline' | 'auth') on every change
+ *   GDB.status()        -> 'ok' | 'offline' | 'auth'
+ *   GDB.retry()         -> Promise<status>   (re-polls; use for the "ลองอีกครั้ง" button)
+ *   GDB.whoami()        -> Promise<{email,name,admin}|null>
+ *   GDB.legacyNames()   -> {usersName, oldNames[]}  the signed-in user's users-tab name + old_names
+ *                          (rows without enteredEmail are theirs when enteredName matches; mirrors Code.gs canEdit_)
+ *   GDB.user()          -> {id(), can(cap), profiles(ids)}   all async, like claude.use('user')
+ *   GDB.db()            -> {collection(name), doc('col/id'), counterNext(key)}
+ *        collection(n).add(obj) -> {id}; .doc(id).get() -> {exists,id,data()};
+ *        .doc(id).set/update/delete; .onSnapshot(cb, err) -> unsubscribe
+ *        snapshots are {docs:[{id, data()}]} like Claude's.
+ *
+ * Errors reject with Error{code}: OFFLINE (network/timeout/backend busy), AUTH,
+ * FORBIDDEN, NOTFOUND, BAD. Never alerts; the app reads status()/onStatus.
+ * Polling: one `versions` op per round, every pollMs (20 s), when the tab becomes
+ * visible, and right after our own writes; `list` only for collections whose
+ * version moved. No rounds while document.hidden. A `list` that was in flight
+ * when one of our writes to that collection resolved is discarded (re-listed).
+ * Writes carry a reqId: a call's own retries reuse it, and so does an identical
+ * add/counterNext re-sent within 9 min after an OFFLINE failure; the server
+ * replays instead of re-writing. set/update/del get a fresh reqId per call.
+ * signOut() and 'denied' drop cached data, names AND onSnapshot subscriptions:
+ * subscribe again after the next sign-in.
+ */
+(function () {
+  'use strict';
+  var GIS_SRC = 'https://accounts.google.com/gsi/client';
+  var TIMEOUT_MS = 10000;                 // per request (writes, versions, get, whoami)
+  var LIST_TIMEOUT_MS = 25000;            // list returns whole tabs (snapshots included): allow longer
+  var TRANSIENT = /busy|try again|unavailable/i;   // BAD messages that are not the caller's fault
+  var BACKOFF = [600, 1800];              // retries for transient backend errors
+  var REFRESH_WAIT_MS = 15000;            // give up a silent token refresh after this
+  var REFRESH_EARLY_MS = 5 * 60 * 1000;   // refresh this long before the token expires
+
+  var cfg = null;                         // {execUrl, clientId, pollMs}
+  var gisReady = null;                    // Promise<void>
+  var token = null, tokenExp = 0;         // tokenExp: ms epoch, 0 = unknown
+  var me = null;                          // {email,name,admin}
+  var legacy = { usersName: '', oldNames: [] };   // caller's users-tab name / old_names (legacy row ownership)
+  var state = 'auth';
+  var authCbs = [], statusCbs = [];
+  var waiters = [];                       // [{resolve}] waiting for the next credential
+  var refreshing = null;                  // Promise<bool>
+  var refreshTimer = null;
+  var subs = {};                          // tab -> [{cb, err}]
+  var cache = {};                         // tab -> {ver, docs:[plain objects with id]}
+  var names = {};                         // email -> display name seen in data
+  var writeGen = {};                      // tab -> count of our writes that resolved
+  var dataOwner = null;                   // email whose data is in cache
+  var epoch = 0;                          // bumped on sign-out / denied: drops in-flight results
+  var failedWrites = {};                  // JSON([op,args]) -> {reqId, at}: writes that ended OFFLINE
+  var IDEM_MS = 9 * 60 * 1000;            // reuse a failed write's reqId this long (server keeps 10 min)
+  var pollTimer = null, polling = null, pollAgain = false;
+
+  /* ---------------- small helpers ---------------- */
+  function err(code, msg) { var e = new Error(msg || code); e.code = code; return e; }
+  function clone(o) { return o === undefined ? undefined : JSON.parse(JSON.stringify(o)); }
+  function emit(list, v) { list.slice().forEach(function (cb) { try { cb(v); } catch (e) { setTimeout(function () { throw e; }); } }); }
+  function setStatus(s) { if (s !== state) { state = s; emit(statusCbs, s); } }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function newReqId() {
+    var a = new Uint8Array(12), out = 'w';
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(a);
+    else for (var i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+    for (var j = 0; j < a.length; j++) out += ('0' + a[j].toString(16)).slice(-2);
+    return out;
+  }
+  /** Forget everything that belongs to the signed-in user (data, names, subscriptions). */
+  function dropUserData() {
+    epoch++;
+    subs = {};
+    cache = {};
+    names = {};
+    writeGen = {};
+    failedWrites = {};
+  }
+
+  /** App collection name -> backend tab ('zones' / 'mep-x-zones' / 'x_zones' -> 'x_zones'). */
+  function tabOf(name) {
+    name = String(name || '');
+    if (name === 'projects' || name === 'doclog' || name === 'counters') return name;
+    if (name.indexOf('x_') === 0) return name;
+    if (name.indexOf('mep-x-') === 0) return 'x_' + name.slice(6);
+    return 'x_' + name;
+  }
+
+  function jwtExp(t) {
+    try {
+      var p = String(t).split('.')[1];
+      if (!p) return 0;
+      var j = JSON.parse(decodeURIComponent(escape(atob(p.replace(/-/g, '+').replace(/_/g, '/')))));
+      return j && j.exp ? Number(j.exp) * 1000 : 0;
+    } catch (e) { return 0; }
+  }
+
+  function learnNames(docs) {
+    docs.forEach(function (d) {
+      if (d && typeof d.enteredEmail === 'string' && d.enteredName) names[d.enteredEmail.toLowerCase()] = String(d.enteredName);
+    });
+  }
+
+  /* ---------------- Google Identity Services ---------------- */
+  function loadGis() {
+    if (window.google && window.google.accounts && window.google.accounts.id) return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = GIS_SRC;
+      s.async = true;
+      s.onload = function () {
+        if (window.google && window.google.accounts && window.google.accounts.id) resolve();
+        else reject(err('OFFLINE', 'Google sign-in did not load'));
+      };
+      s.onerror = function () { reject(err('OFFLINE', 'Google sign-in did not load')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function onCredential(resp) {
+    var t = resp && resp.credential;
+    if (!t) return;
+    token = t;
+    tokenExp = jwtExp(t);
+    scheduleRefresh();
+    var w = waiters; waiters = [];
+    w.forEach(function (x) { x.resolve(t); });
+    if (!w.length) afterSignIn().catch(function () {});   // e.g. Google's button clicked on its own
+  }
+
+  /** Ask GIS for a credential. Resolves the token, or null if the prompt can't show / times out. */
+  function requestToken() {
+    return new Promise(function (resolve) {
+      var done = false;
+      var w = { resolve: function (t) { if (!done) { done = true; clearTimeout(to); resolve(t); } } };
+      var to = setTimeout(function () { drop(); w.resolve(null); }, REFRESH_WAIT_MS);
+      function drop() { waiters = waiters.filter(function (x) { return x !== w; }); }
+      waiters.push(w);
+      try {
+        window.google.accounts.id.prompt(function (n) {
+          if (!n) return;
+          var notShown = (n.isNotDisplayed && n.isNotDisplayed()) || (n.isSkippedMoment && n.isSkippedMoment()) || (n.isDismissedMoment && n.isDismissedMoment() && n.getDismissedReason && n.getDismissedReason() !== 'credential_returned');
+          if (notShown) { drop(); w.resolve(null); }
+        });
+      } catch (e) { drop(); w.resolve(null); }
+    });
+  }
+
+  /** Silent token refresh (one at a time). Resolves true when a new token arrived. */
+  function refresh() {
+    if (!refreshing) {
+      refreshing = (gisReady || Promise.reject(err('AUTH', 'not initialised')))
+        .then(requestToken)
+        .then(function (t) { return !!t; }, function () { return false; })
+        .then(function (ok) { refreshing = null; return ok; });
+    }
+    return refreshing;
+  }
+
+  function scheduleRefresh() {
+    clearTimeout(refreshTimer);
+    if (!tokenExp) return;
+    var wait = tokenExp - Date.now() - REFRESH_EARLY_MS;
+    refreshTimer = setTimeout(function () { if (me) refresh(); }, Math.max(1000, wait));
+  }
+
+  function expired() {
+    token = null;
+    tokenExp = 0;
+    clearTimeout(refreshTimer);
+    setStatus('auth');
+    emit(authCbs, 'expired');
+  }
+
+  function legacyOf(who) {
+    return { usersName: String((who && who.usersName) || ''), oldNames: (who && Array.isArray(who.oldNames) ? who.oldNames : []).map(String) };
+  }
+
+  function denied() {
+    legacy = { usersName: '', oldNames: [] };
+    dropUserData();
+    dataOwner = null;
+    token = null;
+    me = null;
+    tokenExp = 0;
+    clearTimeout(refreshTimer);
+    setStatus('auth');
+    emit(authCbs, 'denied');
+  }
+
+  /** whoami with the current token; on success fire onAuth('ok') and start polling. */
+  function afterSignIn() {
+    return rpc('whoami', [], { noRefresh: true }).then(function (who) {
+      if (dataOwner && dataOwner !== who.email) { epoch++; cache = {}; names = {}; writeGen = {}; failedWrites = {}; }
+      dataOwner = who.email;
+      me = { email: who.email, name: who.name, admin: !!who.admin };
+      legacy = legacyOf(who);
+      if (me.name) names[me.email] = me.name;
+      setStatus('ok');
+      emit(authCbs, 'ok');
+      startPolling();
+      pollSoon();
+      return clone(me);
+    }, function (e) {
+      if (e.code === 'FORBIDDEN') { denied(); throw err('denied', 'บัญชีนี้ยังไม่ได้รับอนุญาต — ติดต่อผู้ดูแล'); }
+      if (e.code === 'AUTH') { token = null; setStatus('auth'); }
+      throw e;
+    });
+  }
+
+  /* ---------------- transport ---------------- */
+  function post(body, ms) {
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer;
+    var timeout = new Promise(function (_, reject) {
+      timer = setTimeout(function () { if (ctl) ctl.abort(); reject(err('OFFLINE', 'timeout')); }, ms || TIMEOUT_MS);
+    });
+    var req = fetch(cfg.execUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // simple request: no CORS preflight
+      body: JSON.stringify(body),
+      redirect: 'follow',
+      credentials: 'omit',
+      signal: ctl ? ctl.signal : undefined
+    }).then(function (res) {
+      return res.text().then(function (txt) {
+        try { return JSON.parse(txt); } catch (e) { throw err('OFFLINE', 'bad response (' + res.status + ')'); }
+      });
+    }, function (e) {
+      throw err('OFFLINE', (e && e.message) || 'network error');
+    });
+    return Promise.race([req, timeout]).then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e; });
+  }
+
+  /** One API call with retry for transient errors and a silent token refresh on AUTH. */
+  function rpc(op, args, o) {
+    o = o || {};
+    if (!cfg) return Promise.reject(err('AUTH', 'GDB.init() not called'));
+    var attempt = 0, refreshed = false;
+    var reqId = o.reqId;                  // same id on every retry of this write: the server replays
+    function go() {
+      if (!token) return Promise.reject(err('AUTH', 'not signed in'));
+      var body = { op: op, args: args, idToken: token };
+      if (reqId) body.reqId = reqId;
+      return post(body, op === 'list' ? LIST_TIMEOUT_MS : TIMEOUT_MS).then(function (r) {
+        if (r && r.ok === true) { if (op !== 'whoami' || me) setStatus('ok'); return r.data; }
+        var code = (r && r.code) || 'BAD', msg = (r && r.msg) || '';
+        if (code === 'BAD' && TRANSIENT.test(msg)) {
+          if (attempt < BACKOFF.length) return sleep(BACKOFF[attempt++]).then(go);
+          setStatus('offline');
+          throw err('OFFLINE', msg);
+        }
+        if (code === 'AUTH') {
+          if (!o.noRefresh && !refreshed) {
+            refreshed = true;
+            return refresh().then(function (ok) {
+              if (ok) return go();
+              expired();
+              throw err('AUTH', msg);
+            });
+          }
+          throw err('AUTH', msg);
+        }
+        if (code === 'FORBIDDEN' && /allowlist/.test(msg) && op !== 'whoami') { denied(); }
+        throw err(code, msg);
+      }, function (e) {
+        if (e.code === 'OFFLINE') setStatus('offline');
+        throw e;
+      });
+    }
+    return go();
+  }
+
+  /**
+   * A write. Carries a reqId so a retry never writes twice: the same id is used for
+   * this call's own retries. For add/counterNext only (not idempotent by nature), an
+   * identical re-send after this write ended OFFLINE (it may still have committed)
+   * within IDEM_MS reuses it too. set/update/del always get a fresh reqId per call:
+   * they are idempotent, and replaying an old result would hide a newer value
+   * (set X=1 timed out, set X=2, set X=1 must leave 1).
+   */
+  function write(op, args, tab) {
+    var key = null;
+    if (op === 'add' || op === 'counterNext') { try { key = JSON.stringify([op, args]); } catch (e) { key = null; } }
+    var now = Date.now(), prev = key && failedWrites[key];
+    Object.keys(failedWrites).forEach(function (k) { if (now - failedWrites[k].at > IDEM_MS) delete failedWrites[k]; });
+    var reqId = prev && now - prev.at <= IDEM_MS ? prev.reqId : newReqId();
+    var ep = epoch;
+    return rpc(op, args, { reqId: reqId }).then(function (d) {
+      if (key) delete failedWrites[key];
+      if (tab && ep === epoch) writeGen[tab] = (writeGen[tab] || 0) + 1;
+      pollSoon();
+      return d;
+    }, function (e) {
+      if (key) {
+        if (e.code === 'OFFLINE') failedWrites[key] = { reqId: reqId, at: prev ? prev.at : now };
+        else delete failedWrites[key];
+      }
+      throw e;
+    });
+  }
+
+  /* ---------------- polling ---------------- */
+  function startPolling() {
+    if (pollTimer) return;
+    var ms = (cfg && cfg.pollMs) || 20000;
+    pollTimer = setInterval(function () { pollSoon(); }, ms);
+  }
+
+  function pollSoon() {
+    if (document.hidden) return Promise.resolve();       // visibilitychange catches up
+    if (polling) { pollAgain = true; return polling; }
+    polling = pollOnce().then(function () {
+      polling = null;
+      if (pollAgain) { pollAgain = false; return pollSoon(); }
+    }, function () { polling = null; pollAgain = false; });
+    return polling;
+  }
+
+  function pollOnce() {
+    var tabs = Object.keys(subs).filter(function (t) { return subs[t].length; });
+    if (!tabs.length || !token || !me) return Promise.resolve();
+    var ep = epoch;
+    return rpc('versions', []).then(function (vers) {
+      if (ep !== epoch) return;
+      var todo = tabs.filter(function (t) { return !cache[t] || cache[t].ver !== (vers[t] || 0); });
+      return Promise.all(todo.map(function (t) {
+        var ver = vers[t] || 0, gen = writeGen[t] || 0;
+        return rpc('list', [t]).then(function (docs) {
+          if (ep !== epoch) return;                          // signed out / other account meanwhile
+          // one of our writes to t resolved while this list was in flight: the list may
+          // predate it. Don't fire stale data; the write's pollSoon() lists again.
+          if ((writeGen[t] || 0) !== gen) { pollAgain = true; return; }
+          docs = Array.isArray(docs) ? docs : [];
+          learnNames(docs);
+          cache[t] = { ver: ver, docs: docs };
+          fire(t);
+        }, function (e) {
+          if (ep === epoch && e.code !== 'OFFLINE' && e.code !== 'AUTH') (subs[t] || []).forEach(function (s) { if (s.err) try { s.err(e); } catch (x) {} });
+        });
+      }));
+    }, function () { /* status already set; next round tries again */ });
+  }
+
+  function snapOf(t) {
+    var docs = (cache[t] && cache[t].docs) || [];
+    return {
+      docs: docs.map(function (d) {
+        var body = {};
+        Object.keys(d).forEach(function (k) { if (k !== 'id') body[k] = d[k]; });
+        return { id: d.id, data: function () { return clone(body); } };
+      })
+    };
+  }
+
+  function fire(t) {
+    (subs[t] || []).slice().forEach(function (s) { deliverTo(s, t); });
+  }
+  function deliverTo(s, t) {
+    try { s.cb(snapOf(t)); } catch (e) { setTimeout(function () { throw e; }); }
+  }
+
+  /* ---------------- db ---------------- */
+  function docRef(name, id) {
+    var t = tabOf(name);
+    return {
+      id: id,
+      get: function () {
+        return rpc('get', [t, id]).then(function (d) {
+          var body;
+          if (d) { body = {}; Object.keys(d).forEach(function (k) { if (k !== 'id') body[k] = d[k]; }); }
+          return { exists: !!d, id: id, data: function () { return clone(body); } };
+        });
+      },
+      set: function (obj) { return write('set', [t, id, obj], t).then(function () {}); },
+      update: function (patch) { return write('update', [t, id, patch], t).then(function () {}); },
+      delete: function () { return write('del', [t, id], t).then(function () {}); }
+    };
+  }
+
+  function collection(name) {
+    var t = tabOf(name);
+    return {
+      add: function (obj) { return write('add', [t, obj], t).then(function (id) { return { id: id }; }); },
+      doc: function (id) { return docRef(name, id); },
+      onSnapshot: function (cb, errCb) {
+        var s = { cb: cb, err: errCb };
+        (subs[t] = subs[t] || []).push(s);
+        if (cache[t]) setTimeout(function () { if ((subs[t] || []).indexOf(s) >= 0) deliverTo(s, t); }, 0);
+        pollSoon();
+        return function () { subs[t] = (subs[t] || []).filter(function (x) { return x !== s; }); };
+      }
+    };
+  }
+
+  var dbApi = {
+    collection: collection,
+    doc: function (path) {
+      var i = String(path).indexOf('/');
+      return docRef(String(path).slice(0, i), String(path).slice(i + 1));
+    },
+    counterNext: function (key) { return write('counterNext', [key], 'counters'); }
+  };
+
+  var userApi = {
+    id: function () { return Promise.resolve(me ? me.email : null); },
+    can: function (cap) {
+      if (!me) return Promise.resolve(false);
+      if (cap === 'admin') return Promise.resolve(!!me.admin);
+      return Promise.resolve(true);         // in the allowlist = may read and write
+    },
+    profiles: function (ids) {
+      var out = {};
+      (ids || []).forEach(function (id) { out[id] = { name: names[String(id).toLowerCase()] || '' }; });
+      return Promise.resolve(out);
+    }
+  };
+
+  /* ---------------- public ---------------- */
+  window.GDB = {
+    init: function (o) {
+      o = o || {};
+      if (!o.execUrl || !o.clientId) return Promise.reject(err('BAD', 'execUrl and clientId are required'));
+      cfg = { execUrl: String(o.execUrl), clientId: String(o.clientId), pollMs: Number(o.pollMs) || 20000 };
+      if (!gisReady) {
+        gisReady = loadGis().then(function () {
+          window.google.accounts.id.initialize({
+            client_id: cfg.clientId,
+            callback: onCredential,
+            auto_select: true,
+            cancel_on_tap_outside: false,
+            itp_support: true,             // One Tap on Safari / Firefox (ITP / ETP browsers)
+            use_fedcm_for_prompt: true     // Chrome: FedCM One Tap (Google's default now)
+          });
+        });
+        gisReady.catch(function () { gisReady = null; });
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') pollSoon();
+        });
+      }
+      return gisReady;
+    },
+    signIn: function () {
+      if (!gisReady) return Promise.reject(err('AUTH', 'GDB.init() not called'));
+      return gisReady.then(requestToken).then(function (t) {
+        if (!t) throw err('NO_PROMPT', 'Google prompt not shown — use GDB.renderButton');
+        return afterSignIn();
+      });
+    },
+    renderButton: function (el, opts) {
+      if (!gisReady || !el) return Promise.resolve();
+      return gisReady.then(function () {
+        window.google.accounts.id.renderButton(el, Object.assign({ type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', locale: 'th' }, opts || {}));
+      });
+    },
+    signOut: function () {
+      legacy = { usersName: '', oldNames: [] };
+      dropUserData();
+      dataOwner = null;
+      token = null; me = null; tokenExp = 0;
+      clearTimeout(refreshTimer);
+      try { window.google.accounts.id.disableAutoSelect(); } catch (e) {}
+      setStatus('auth');
+    },
+    onAuth: function (cb) { if (typeof cb === 'function') authCbs.push(cb); },
+    onStatus: function (cb) { if (typeof cb === 'function') statusCbs.push(cb); },
+    status: function () { return state; },
+    retry: function () {
+      if (!token || !me) return Promise.resolve(state);
+      var subscribed = Object.keys(subs).some(function (t) { return subs[t].length; });
+      var p = subscribed ? pollSoon() : rpc('versions', []);   // a poll round already calls versions
+      return Promise.resolve(p).then(function () {}, function () {}).then(function () { return state; });
+    },
+    whoami: function () {
+      if (!token) return Promise.resolve(null);
+      return rpc('whoami', []).then(function (who) {
+        me = { email: who.email, name: who.name, admin: !!who.admin };
+        legacy = legacyOf(who);
+        return clone(me);
+      });
+    },
+    legacyNames: function () { return me ? clone(legacy) : { usersName: '', oldNames: [] }; },
+    user: function () { return userApi; },
+    db: function () { return dbApi; }
+  };
+})();

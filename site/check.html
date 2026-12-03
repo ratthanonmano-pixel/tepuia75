@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>เช็กระบบ TEPUIA 75</title>
+<style>
+body{font-family:system-ui,"Noto Sans Thai",sans-serif;max-width:640px;margin:24px auto;padding:0 14px;color:#222}
+h1{font-size:20px}
+ol{list-style:none;padding:0}
+li{padding:8px 10px;border-bottom:1px solid #ddd;display:flex;gap:10px;align-items:baseline}
+.mark{width:1.6em;flex:none;text-align:center}
+.msg{color:#555;font-size:14px;overflow-wrap:anywhere}
+#summary{margin-top:16px;padding:10px;font-weight:600;border-radius:6px}
+#summary.ok{background:#e6f6e9;color:#17692b}
+#summary.bad{background:#fdeaea;color:#a11}
+#gbtn{margin:12px 0}
+small{color:#777}
+</style>
+</head>
+<body>
+<h1>เช็กระบบ TEPUIA 75 (Google Sheets)</h1>
+<p><small>หน้านี้ลองเข้าสู่ระบบ แล้วเพิ่ม/อ่าน/ลบเอกสารชั่วคราว 1 รายการใน <code>x_drcfg</code> (ลบทิ้งทันที ไม่กระทบข้อมูลจริง)</small></p>
+<div id="gbtn"></div>
+<ol id="steps">
+<li id="s-config"><span class="mark">⏳</span><span><b>1. อ่านค่า config.js</b><br><span class="msg"></span></span></li>
+<li id="s-login"><span class="mark">⏳</span><span><b>2. เข้าสู่ระบบด้วย Google</b><br><span class="msg"></span></span></li>
+<li id="s-whoami"><span class="mark">⏳</span><span><b>3. ตรวจสิทธิ์ (whoami)</b><br><span class="msg"></span></span></li>
+<li id="s-add"><span class="mark">⏳</span><span><b>4. เพิ่มข้อมูลทดสอบ (add)</b><br><span class="msg"></span></span></li>
+<li id="s-get"><span class="mark">⏳</span><span><b>5. อ่านข้อมูลทดสอบ (get)</b><br><span class="msg"></span></span></li>
+<li id="s-del"><span class="mark">⏳</span><span><b>6. ลบข้อมูลทดสอบ (del)</b><br><span class="msg"></span></span></li>
+</ol>
+<div id="summary"></div>
+<script src="config.js"></script>
+<script src="gdb.js"></script>
+<script>
+(function(){
+'use strict';
+var SCRATCH='drcfg';            // an allowed x_ collection; the temp doc is deleted at the end
+function $(id){return document.getElementById(id)}
+function step(id,mark,msg){var li=$(id);li.querySelector('.mark').textContent=mark;li.querySelector('.msg').textContent=msg||''}
+var ok=function(id,m){step(id,'✅',m)}, bad=function(id,m){step(id,'❌',m)};
+function emsg(e){
+  if(e&&e.code==='denied')return 'บัญชีนี้ยังไม่ได้รับอนุญาต — ติดต่อผู้ดูแล';
+  var c=e&&e.code?'['+e.code+'] ':'';
+  return c+((e&&e.message)||String(e));
+}
+function finish(pass,why){
+  var s=$('summary');
+  s.className=pass?'ok':'bad';
+  s.textContent=pass?'✅ ทุกขั้นผ่าน — ระบบพร้อมใช้งาน':'❌ ไม่ผ่าน — '+why;
+}
+function waitAuth(){   // Google's own button was clicked: resolves with 'ok' | 'denied'
+  return new Promise(function(res){
+    GDB.onAuth(function(s){if(s==='ok'||s==='denied')res(s)});
+  });
+}
+function login(){
+  return GDB.signIn().then(function(){return 'ok'},function(e){
+    if(e&&e.code==='denied')return 'denied';
+    if(e&&e.code==='NO_PROMPT'){
+      step('s-login','⏳','กดปุ่ม "Sign in with Google" ด้านบน');
+      GDB.renderButton($('gbtn'));
+      return waitAuth();
+    }
+    throw e;
+  });
+}
+function run(){
+  var cfg=window.TEPUIA_CONFIG||{};
+  if(!cfg.execUrl||!cfg.clientId){
+    bad('s-config','ใน site/config.js ยังไม่ได้ใส่ execUrl และ/หรือ clientId');
+    return finish(false,'ใส่ค่าใน config.js ก่อน');
+  }
+  ok('s-config','execUrl และ clientId มีครบ');
+  var failId='s-login';
+  var tmpId=null;
+  GDB.init({execUrl:cfg.execUrl,clientId:cfg.clientId}).then(function(){
+    return login();
+  }).then(function(r){
+    ok('s-login','ได้บัญชี Google แล้ว');
+    failId='s-whoami';
+    if(r==='denied'){var e=new Error('denied');e.code='denied';throw e}
+    return GDB.whoami();
+  }).then(function(w){
+    $('gbtn').textContent='';
+    ok('s-whoami',w.email+(w.admin?' (ผู้ดูแล)':''));
+    var col=GDB.db().collection(SCRATCH);
+    failId='s-add';
+    return col.add({_check:true,note:'TEMP check.html — safe to delete',at:new Date().toISOString()}).then(function(r){
+      tmpId=r.id;ok('s-add','id '+tmpId);
+      failId='s-get';
+      return col.doc(tmpId).get();
+    }).then(function(d){
+      if(!d.exists||!d.data()||d.data()._check!==true)throw new Error('อ่านข้อมูลที่เพิ่งเพิ่มกลับมาไม่ได้');
+      ok('s-get','อ่านกลับมาถูกต้อง');
+      failId='s-del';
+      return col.doc(tmpId).delete();
+    }).then(function(){ok('s-del','ลบแล้ว');tmpId=null;finish(true)},function(e){
+      // best effort: do not leave the scratch doc behind
+      if(tmpId)col.doc(tmpId).delete().catch(function(){});
+      throw e;
+    });
+  }).catch(function(e){
+    bad(failId,emsg(e));
+    finish(false,emsg(e));
+  });
+}
+run();
+})();
+</script>
+</body>
+</html>
