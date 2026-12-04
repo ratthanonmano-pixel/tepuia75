@@ -291,7 +291,8 @@
   function renderHeader() {
     var sel = $('#proj');
     var opts = '<option value="">' + (S.projLoaded ? 'เลือกโปรเจกต์…' : 'กำลังโหลด…') + '</option>' +
-      S.projects.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === S.pid ? ' selected' : '') + '>' + esc(p.name || p.id) + '</option>'; }).join('');
+      S.projects.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === S.pid ? ' selected' : '') + '>' + esc(p.name || p.id) + '</option>'; }).join('') +
+      (S.projLoaded ? '<option value="__new">+ สร้างโปรเจกต์ใหม่…</option>' : '');
     if (sel.innerHTML !== opts) sel.innerHTML = opts;
     sel.value = S.pid;
     $('#who').textContent = S.me ? S.me.name + (S.me.admin ? ' · ผู้ดูแล' : '') : '';
@@ -477,6 +478,16 @@
   }
 
   /* ---------------- actions ---------------- */
+  async function newProject() {
+    var name = (window.prompt('ชื่อโปรเจกต์ใหม่') || '').trim();
+    if (!name) return;
+    if (S.projects.some(function (p) { return (p.name || '').trim() === name; })) { S.note = { t: 'มีโปรเจกต์ชื่อ ' + name + ' อยู่แล้ว', ok: false }; render(); return; }
+    var p = { id: 'pj' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name: name, createdAt: new Date().toISOString() };
+    try { await DB.collection('projects').doc(p.id).set(p); }
+    catch (e) { S.note = { t: (e && e.code === 'OFFLINE' ? 'เชื่อมต่อระบบไม่ได้' : 'สร้างโปรเจกต์ไม่สำเร็จ' + (e && e.message ? ': ' + e.message : '')) + ' — ลองอีกครั้ง', ok: false }; render(); return; }
+    if (!S.projects.some(function (x) { return x.id === p.id; })) S.projects = S.projects.concat([p]);
+    switchTo(function () { S.pid = p.id; lsSet('dr-proj', p.id); S.sys = ''; resetPlan(); S.form = null; S.base = null; if (ready()) pickSystem(); S.note = { t: 'สร้างโปรเจกต์ ' + name + ' แล้ว ✓ ต่อไปกด + เพิ่มระบบ', ok: true }; });
+  }
   async function switchTo(fn) { await flush(); S.note = { t: '', ok: true }; fn(); render(); }
   function setProg(k, v) {
     v = String(v);
@@ -1270,6 +1281,7 @@
     if (t.id === 'sh_task') { shareTask(t.value); return; }
     if (t.id === 'proj') {
       var id = t.value;
+      if (id === '__new') { t.value = S.pid; newProject(); return; }
       switchTo(function () { S.pid = id; lsSet('dr-proj', id || null); S.sys = ''; resetPlan(); S.form = null; S.base = null; if (id && ready()) pickSystem(); });
       return;
     }
