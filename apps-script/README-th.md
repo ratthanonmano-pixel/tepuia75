@@ -212,7 +212,7 @@
    - ถ้าขึ้น "Google hasn't verified this app" ให้กด **Advanced** → **Go to (ชื่อโปรเจกต์) (unsafe)**
    - หน้ารายการสิทธิ์จะมีข้อ **"See, edit, create, and delete only the specific Google Drive files you use with this app"** → กด **Allow** (หรือ **Continue**; ถ้ามีช่องติ๊กให้ติ๊ก **Select all** ก่อน)
    - รอจน **Execution log** ขึ้น `Execution completed` — ใน Google Drive (My Drive) จะมีโฟลเดอร์ `TEPUIA75-files` เกิดขึ้น
-   - ไม่ต้องเพิ่มอะไรในเมนู **Services** (ไม่ต้องเปิด Drive API) สคริปต์ใช้สิทธิ์จากข้อนี้อย่างเดียว
+   - `appsscript.json` เปิดบริการ **Drive API (v3)** ไว้แล้ว (เห็นใต้ **บริการ/Services** ทางซ้าย) ต้องมีอันนี้ ไม่งั้นอัปโหลดแบบ/รูปจะขึ้น "Drive refused access" ถ้าไม่เห็น ให้กด **+** ข้าง Services → เลือก **Drive API** v3 → Add
 6. **Deploy เวอร์ชันใหม่:** **Deploy** → **Manage deployments** → กดไอคอนดินสอ **Edit** → **Version**: เลือก **New version** → **Deploy**
    - URL `/exec` เดิมยังใช้ได้ ไม่ต้องแก้ `config.js` (อย่ากด **New deployment**)
 7. **ลองใช้:** เปิด `https://<github-user>.github.io/<repo>/dr.html` (หรือกดปุ่ม **Daily Report** ที่หัวแอปฟอร์ม) → แท็บ **แบบ plan** → **+ เพิ่มแบบ** แล้วอัปโหลดไฟล์ทดสอบ
