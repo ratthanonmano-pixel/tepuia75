@@ -16,6 +16,8 @@
  *
  * ops: whoami() versions() list(col) get(col,id) add(col,obj) set(col,id,obj)
  *      update(col,id,patch) del(col,id) counterNext(key) importSeed(seed)  [admin]
+ *      fileUpload(kind,mime,base64,meta) -> {id}   fileGet(id) -> {mime,base64}   fileDel(id) -> {ok:true}
+ *      (Drive folder TEPUIA75-files/<projectId>/ via Drive REST v3; scope drive.file only; see appsscript.json)
  * col: 'projects' | 'doclog' | 'counters' | 'x_<name>' | 'mep-x-<name>' (-> tab x_<name>)
  *
  * Tabs: users (email | name | admin | old_names) and one tab per collection with
@@ -38,7 +40,12 @@ var GAS_DATA_HEADER_ = ['id', 'updatedAt', 'json'];
 var GAS_USERS_HEADER_ = ['email', 'name', 'admin', 'old_names'];
 var GAS_LOCK_WAIT_MS_ = 4000;      // < the client's 10 s request timeout, so 'busy' arrives in time
 var GAS_LOCK_DEPTH_ = 0;           // withLock_ nesting depth (re-entrant)
-var GAS_IDEM_OPS_ = ['add', 'set', 'update', 'del', 'counterNext'];   // accept a reqId
+var GAS_IDEM_OPS_ = ['add', 'set', 'update', 'del', 'counterNext', 'fileUpload', 'fileDel'];   // accept a reqId
+var GAS_NOLOCK_OPS_ = ['fileUpload', 'fileDel'];   // idempotent ops whose work (Drive I/O) must NOT run under the script lock
+var GAS_FILES_ROOT_ = 'TEPUIA75-files';   // Drive folder holding every uploaded file (one subfolder per project)
+var GAS_FILE_MAX_BYTES_ = 4 * 1024 * 1024;   // decoded size limit per upload (the client resizes first)
+var GAS_FILE_MIMES_ = ['image/jpeg', 'image/png'];
+var GAS_FILE_KINDS_ = ['plan', 'drphoto'];
 var GAS_IDEM_TTL_ = 600;           // seconds a reqId's result is replayable
 
 /* ======================= entry points ======================= */
@@ -122,7 +129,7 @@ function versionsMap_() {
 
 /** Run once from the editor: creates tabs + headers; adds you as admin if users is empty. */
 function setup() {
-  return withLock_(function () {
+  withLock_(function () {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var us = ss.getSheetByName('users') || ss.insertSheet('users');
     if (us.getLastRow() === 0) {
@@ -139,8 +146,9 @@ function setup() {
     if (!PropertiesService.getScriptProperties().getProperty('CLIENT_ID')) {
       Logger.log('Set script property CLIENT_ID (Project Settings > Script properties) before deploying.');
     }
-    return 'ok';
   });
+  filesRootId_(true);   // Drive folder TEPUIA75-files (outside the lock); also asks for the Drive permission
+  return 'ok';
 }
 
 /**
@@ -282,12 +290,61 @@ var GAS_OPS_ = {
   importSeed: function (me, a) {
     if (!me.admin) fail_('FORBIDDEN', 'admin only');
     return importSeed_(a[0], me.email);
+  },
+
+  // Drive file ops: no script lock (Drive is slow and not part of the sheet's consistency).
+  fileUpload: function (me, a) {
+    var kind = a[0], mime = a[1], b64 = a[2], meta = a[3];
+    if (GAS_FILE_KINDS_.indexOf(kind) < 0) fail_('BAD', 'bad kind');
+    if (GAS_FILE_MIMES_.indexOf(mime) < 0) fail_('BAD', 'mime must be image/jpeg or image/png');
+    if (typeof b64 !== 'string' || !b64) fail_('BAD', 'missing file data');
+    if (!isObj_(meta)) fail_('BAD', 'meta must be an object');
+    if (!validId_(meta.projectId)) fail_('BAD', 'bad projectId');
+    var system = meta.system === undefined || meta.system === null ? '' : String(meta.system).slice(0, 100);
+    if (b64.length > Math.ceil(GAS_FILE_MAX_BYTES_ / 3) * 4 + 8) fail_('BAD', 'file too large');   // cheap check before decoding
+    var bytes;
+    try { bytes = Utilities.base64Decode(b64); } catch (x) { fail_('BAD', 'file data is not valid base64'); }
+    if (!bytes || !bytes.length) fail_('BAD', 'empty file');
+    if (bytes.length > GAS_FILE_MAX_BYTES_) fail_('BAD', 'file too large (max 4 MB)');
+    var ext = mime === 'image/png' ? '.png' : '.jpg';
+    var base = String(meta.name === undefined || meta.name === null ? kind : meta.name).replace(/\.[A-Za-z0-9]{1,5}$/, '').replace(/[^A-Za-z0-9._\u0E00-\u0E7F-]+/g, '_').slice(0, 60) || kind;
+    var up = function () {
+      return driveUpload_(bytes, mime, {
+        name: nowIso_().replace(/[^0-9]/g, '').slice(0, 14) + '_' + base + ext,
+        mimeType: mime,
+        parents: [projectFolderId_(meta.projectId, true)],
+        description: JSON.stringify({ by: me.email, kind: kind, system: system })
+      });
+    };
+    try { return { id: up() }; } catch (e) {
+      if (!e || e.gasCode !== 'NOTFOUND') throw e;
+      forgetDeletedFolders_(meta.projectId);   // the owner deleted a stored folder: make it again, once
+      return { id: up() };
+    }
+  },
+
+  fileGet: function (me, a) {
+    var id = needId_(a[0]);
+    var meta = ownedFile_(id);
+    var blob = driveFetch_(GAS_DRIVE_API_ + '/' + encodeURIComponent(id) + '?alt=media', { method: 'get' }).getBlob();
+    return { mime: meta.mimeType, base64: Utilities.base64Encode(blob.getBytes()) };
+  },
+
+  fileDel: function (me, a) {
+    var id = needId_(a[0]);
+    var meta = ownedFile_(id);
+    var by = '';
+    try { by = String((JSON.parse(meta.description || '') || {}).by || '').trim().toLowerCase(); } catch (x) { by = ''; }
+    if (!me.admin && by !== me.email) fail_('FORBIDDEN', 'only the uploader or an admin can delete this file');
+    driveTrash_(id);
+    return { ok: true };
   }
 };
 
 var GAS_ARGNAMES_ = {
   list: ['col'], get: ['col', 'id'], add: ['col', 'obj'], set: ['col', 'id', 'obj'],
-  update: ['col', 'id', 'patch'], del: ['col', 'id'], counterNext: ['key'], importSeed: ['seed']
+  update: ['col', 'id', 'patch'], del: ['col', 'id'], counterNext: ['key'], importSeed: ['seed'],
+  fileUpload: ['kind', 'mime', 'base64', 'meta'], fileGet: ['id'], fileDel: ['id']
 };
 
 /* ======================= auth ======================= */
@@ -635,7 +692,7 @@ function idempotent_(me, op, args, reqId) {
   if (typeof reqId !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(reqId)) fail_('BAD', 'bad reqId');
   var key = 'req:' + reqId + ':' + sha256Hex_(me.email).slice(0, 32);
   var cache = CacheService.getScriptCache();
-  return withLock_(function () {
+  var run = function () {
     var hit = cache.get(key);
     if (hit) {
       var c = JSON.parse(hit);
@@ -645,7 +702,137 @@ function idempotent_(me, op, args, reqId) {
     var val = JSON.stringify({ op: op, data: data === undefined ? null : data });
     if (val.length < 90000) cache.put(key, val, GAS_IDEM_TTL_);
     return data;
+  };
+  // Drive ops: check -> Drive call -> record WITHOUT the lock (two concurrent duplicates may make two files).
+  return GAS_NOLOCK_OPS_.indexOf(op) >= 0 ? run() : withLock_(run);
+}
+
+/* ======================= Drive helpers ======================= */
+// Drive REST v3 through UrlFetchApp with the script's own OAuth token. The manifest grants only
+// drive.file, which covers files and folders this script created — DriveApp would need full drive.
+// Folder ids live in Script Properties: FILES_ROOT_ID (TEPUIA75-files) and files:p:<projectId>.
+
+var GAS_DRIVE_API_ = 'https://www.googleapis.com/drive/v3/files';
+var GAS_DRIVE_UPLOAD_ = 'https://www.googleapis.com/upload/drive/v3/files';
+var GAS_FOLDER_MIME_ = 'application/vnd.google-apps.folder';
+var GAS_ROOT_PROP_ = 'FILES_ROOT_ID';
+
+/**
+ * One Drive REST call -> the HTTPResponse when 2xx. Maps 404 -> NOTFOUND, 403 -> FORBIDDEN,
+ * anything else (and a network failure) -> BAD, so a permission or quota problem is never
+ * mistaken for "file gone".
+ */
+function driveFetch_(url, params) {
+  var p = params || {};
+  p.muteHttpExceptions = true;
+  p.headers = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  var res;
+  try { res = UrlFetchApp.fetch(url, p); } catch (e) { fail_('BAD', 'Drive unavailable — try again'); }
+  var st = res.getResponseCode();
+  if (st >= 200 && st < 300) return res;
+  if (st === 404) fail_('NOTFOUND', 'no such file');
+  if (st === 403) fail_('FORBIDDEN', 'Drive refused access');
+  fail_('BAD', 'Drive error ' + st + ' — try again');
+}
+
+function driveJson_(url, params) { return JSON.parse(driveFetch_(url, params).getContentText()); }
+
+/** Create a folder (under parentId, or My Drive when none) -> its id. */
+function driveNewFolder_(name, parentId) {
+  var meta = { name: name, mimeType: GAS_FOLDER_MIME_ };
+  if (parentId) meta.parents = [parentId];
+  return driveJson_(GAS_DRIVE_API_ + '?fields=id', { method: 'post', contentType: 'application/json', payload: JSON.stringify(meta) }).id;
+}
+
+/**
+ * The folder id stored under property `key`, creating the folder once when `create`.
+ * Drive work stays outside the script lock: make the folder first, then record it under the
+ * lock with a re-check; a racing request that lost keeps the winner's id and trashes its own.
+ */
+function storedFolder_(key, name, parentId, create) {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty(key);
+  if (id || !create) return id || null;
+  var made = driveNewFolder_(name, parentId);
+  var won;
+  try {
+    won = withLock_(function () {
+      var cur = props.getProperty(key);
+      if (cur) return cur;
+      props.setProperty(key, made);
+      return made;
+    });
+  } catch (e) { won = null; }
+  if (won !== made) {
+    try { driveTrash_(made); } catch (x) { /* best effort */ }
+    if (!won) fail_('BAD', 'busy — try again');
+  }
+  return won;
+}
+
+/** The TEPUIA75-files folder id (created when `create`), or null. */
+function filesRootId_(create) { return storedFolder_(GAS_ROOT_PROP_, GAS_FILES_ROOT_, null, create); }
+
+function projectFolderId_(projectId, create) {
+  var root = filesRootId_(create);
+  if (!root) return null;
+  return storedFolder_('files:p:' + projectId, projectId, root, create);
+}
+
+/** Drop stored folder ids whose folder is gone (deleted or in the trash) so they are made again. */
+function forgetDeletedFolders_(projectId) {
+  var props = PropertiesService.getScriptProperties();
+  ['files:p:' + projectId, GAS_ROOT_PROP_].forEach(function (key) {
+    var id = props.getProperty(key);
+    if (!id) return;
+    var gone;
+    try { gone = !!driveMeta_(id, 'trashed').trashed; } catch (e) { if (!e || e.gasCode !== 'NOTFOUND') throw e; gone = true; }
+    if (gone) props.deleteProperty(key);
   });
+}
+
+/** Upload bytes as a new file (multipart) -> its id. */
+function driveUpload_(bytes, mime, meta) {
+  var b = 'tepuia75' + Utilities.getUuid().replace(/-/g, '');
+  var head = '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) +
+    '\r\n--' + b + '\r\nContent-Type: ' + mime + '\r\n\r\n';
+  var payload = Utilities.newBlob(head).getBytes().concat(bytes, Utilities.newBlob('\r\n--' + b + '--\r\n').getBytes());
+  return driveJson_(GAS_DRIVE_UPLOAD_ + '?uploadType=multipart&fields=id', {
+    method: 'post', contentType: 'multipart/related; boundary=' + b, payload: payload
+  }).id;
+}
+
+function driveTrash_(id) {
+  driveFetch_(GAS_DRIVE_API_ + '/' + encodeURIComponent(id) + '?fields=id', { method: 'patch', contentType: 'application/json', payload: JSON.stringify({ trashed: true }) });
+}
+
+function driveMeta_(id, fields) {
+  return driveJson_(GAS_DRIVE_API_ + '/' + encodeURIComponent(id) + '?fields=' + encodeURIComponent(fields), { method: 'get' });
+}
+
+/** Metadata {id,mimeType,description,...} of a file under TEPUIA75-files and not trashed; NOTFOUND / FORBIDDEN otherwise. */
+function ownedFile_(id) {
+  var root = filesRootId_(false);
+  var meta = driveMeta_(id, 'id,mimeType,trashed,parents,description');
+  if (!root || !underFolder_(meta.parents || [], root)) fail_('FORBIDDEN', 'not an app file');
+  if (meta.trashed) fail_('NOTFOUND', 'no such file');
+  return meta;
+}
+
+/** True when one of `parents` is rootId or has it as an ancestor (bounded depth). */
+function underFolder_(parents, rootId) {
+  var level = parents.slice();
+  for (var depth = 0; depth < 4 && level.length; depth++) {
+    if (level.indexOf(rootId) >= 0) return true;
+    var next = [];
+    for (var i = 0; i < level.length && i < 5; i++) {
+      var up;
+      try { up = driveMeta_(level[i], 'parents').parents || []; } catch (e) { if (e && e.gasCode === 'NOTFOUND') continue; throw e; }
+      next = next.concat(up);
+    }
+    level = next;
+  }
+  return false;
 }
 
 /* ======================= small helpers ======================= */

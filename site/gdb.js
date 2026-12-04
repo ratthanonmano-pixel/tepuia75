@@ -15,6 +15,9 @@
  *   GDB.legacyNames()   -> {usersName, oldNames[]}  the signed-in user's users-tab name + old_names
  *                          (rows without enteredEmail are theirs when enteredName matches; mirrors Code.gs canEdit_)
  *   GDB.user()          -> {id(), can(cap), profiles(ids)}   all async, like claude.use('user')
+ *   GDB.call(op, args, {timeoutMs}) -> Promise<data>   any backend op (no reqId; reads and one-off calls)
+ *   GDB.files.upload(kind, blob, meta) -> {id}; .get(id) -> Blob; .del(id)   (kind 'plan'|'drphoto'; 60 s timeout;
+ *        an upload retried after OFFLINE reuses its reqId, so the server keeps one file)
  *   GDB.db()            -> {collection(name), doc('col/id'), counterNext(key)}
  *        collection(n).add(obj) -> {id}; .doc(id).get() -> {exists,id,data()};
  *        .doc(id).set/update/delete; .onSnapshot(cb, err) -> unsubscribe
@@ -36,6 +39,7 @@
   'use strict';
   var GIS_SRC = 'https://accounts.google.com/gsi/client';
   var TIMEOUT_MS = 10000;                 // per request (writes, versions, get, whoami)
+  var FILE_TIMEOUT_MS = 60000;            // file upload / download carry base64 payloads
   var LIST_TIMEOUT_MS = 25000;            // list returns whole tabs (snapshots included): allow longer
   var TRANSIENT = /busy|try again|unavailable/i;   // BAD messages that are not the caller's fault
   var BACKOFF = [600, 1800];              // retries for transient backend errors
@@ -250,7 +254,7 @@
       if (!token) return Promise.reject(err('AUTH', 'not signed in'));
       var body = { op: op, args: args, idToken: token };
       if (reqId) body.reqId = reqId;
-      return post(body, op === 'list' ? LIST_TIMEOUT_MS : TIMEOUT_MS).then(function (r) {
+      return post(body, o.timeoutMs || (op === 'list' ? LIST_TIMEOUT_MS : TIMEOUT_MS)).then(function (r) {
         if (r && r.ok === true) { if (op !== 'whoami' || me) setStatus('ok'); return r.data; }
         var code = (r && r.code) || 'BAD', msg = (r && r.msg) || '';
         if (code === 'BAD' && TRANSIENT.test(msg)) {
@@ -287,14 +291,15 @@
    * they are idempotent, and replaying an old result would hide a newer value
    * (set X=1 timed out, set X=2, set X=1 must leave 1).
    */
-  function write(op, args, tab) {
+  function write(op, args, tab, timeoutMs) {
     var key = null;
     if (op === 'add' || op === 'counterNext') { try { key = JSON.stringify([op, args]); } catch (e) { key = null; } }
+    else if (op === 'fileUpload') key = uploadKey(args);
     var now = Date.now(), prev = key && failedWrites[key];
     Object.keys(failedWrites).forEach(function (k) { if (now - failedWrites[k].at > IDEM_MS) delete failedWrites[k]; });
     var reqId = prev && now - prev.at <= IDEM_MS ? prev.reqId : newReqId();
     var ep = epoch;
-    return rpc(op, args, { reqId: reqId }).then(function (d) {
+    return rpc(op, args, { reqId: reqId, timeoutMs: timeoutMs }).then(function (d) {
       if (key) delete failedWrites[key];
       if (tab && ep === epoch) writeGen[tab] = (writeGen[tab] || 0) + 1;
       pollSoon();
@@ -307,6 +312,40 @@
       throw e;
     });
   }
+
+  /** Retry key for an upload: kind, mime, meta and a hash of the payload (not the 5 MB string itself). */
+  function uploadKey(a) {
+    var b = String(a[2] || ''), h = 5381;
+    for (var i = 0; i < b.length; i++) h = ((h * 33) ^ b.charCodeAt(i)) | 0;
+    return JSON.stringify(['fileUpload', a[0], a[1], a[3], b.length, h]);
+  }
+
+  function blobToBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { var u = String(fr.result); resolve(u.slice(u.indexOf(',') + 1)); };
+      fr.onerror = function () { reject(err('BAD', 'cannot read file')); };
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  function base64ToBlob(b64, mime) {
+    var bin = atob(b64), a = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return new Blob([a], { type: mime });
+  }
+
+  var filesApi = {
+    upload: function (kind, blob, meta) {
+      return blobToBase64(blob).then(function (b64) {
+        return write('fileUpload', [kind, blob.type, b64, meta || {}], null, FILE_TIMEOUT_MS);
+      }).then(function (d) { return { id: d.id }; });
+    },
+    get: function (id) {
+      return rpc('fileGet', [id], { timeoutMs: FILE_TIMEOUT_MS }).then(function (d) { return base64ToBlob(d.base64, d.mime); });
+    },
+    del: function (id) { return write('fileDel', [id], null, TIMEOUT_MS).then(function () {}); }
+  };
 
   /* ---------------- polling ---------------- */
   function startPolling() {
@@ -488,6 +527,8 @@
       });
     },
     legacyNames: function () { return me ? clone(legacy) : { usersName: '', oldNames: [] }; },
+    call: function (op, args, o) { return rpc(String(op), args || [], { timeoutMs: o && o.timeoutMs }); },
+    files: filesApi,
     user: function () { return userApi; },
     db: function () { return dbApi; }
   };

@@ -208,6 +208,9 @@ header .vtabs .btn{border:0;background:transparent;border-radius:9px;padding:7px
 header .vtabs .btn.on{background:var(--acc);color:var(--accink);font-weight:700}
 header .soon{display:flex;gap:6px;flex:none}
 header .soon .btn{background:transparent;border:1px dashed var(--line);font-size:12px;padding:4px 10px;white-space:nowrap}
+/* gdb mode (drLink): the Daily Report button is a real link to dr.html — a 44px target, and shown on iPad portrait too */
+body.drlink header .soon #drbtn{min-height:44px;font-size:14px;padding:8px 14px;border-style:solid;color:var(--ink)}
+@media(max-width:1100px){body.drlink header .soon{display:flex}body.drlink header .soon #cmbtn{display:none}}
 header #whoami{margin-left:auto;white-space:nowrap}
 #build{display:none}#build[style*=color]{display:inline}
 .ftool{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:12px}
@@ -950,7 +953,9 @@ function blobDownloads(){return{save:async o=>{
   const blob=new Blob([o.data],{type:/\.json$/i.test(o.filename)?'application/json;charset=utf-8':'text/csv;charset=utf-8'}),a=document.createElement('a');
   a.href=URL.createObjectURL(blob);a.download=o.filename;a.style.display='none';document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}}}
-function gdbBoot(){
+/* gdb mode: the header's Daily Report button opens dr.html (the in-app prototype stays for claude / local) */
+function drLink(){const b=$('#drbtn');if(!b)return;document.body.classList.add('drlink');b.disabled=false;b.removeAttribute('style');b.title='เปิดหน้า Daily Report';b.textContent='Daily Report'}
+function gdbBoot(){drLink();
   DB=GDB.db();USERCAP=GDB.user();DBMODE='cloud';LOGINIT=false;
   DOWNLOADS=blobDownloads();
   gdbGate(true);
@@ -1421,7 +1426,7 @@ function setView(v){
   showLog=v==='log';const c=document.body.classList;c.toggle('logm',v==='log');c.toggle('covm',v==='cov');c.toggle('cmm',v==='cm');c.toggle('drm',v==='dr');
   syncTabs();
   $('#cmbtn').textContent=v==='cm'?'กลับไปกรอกฟอร์ม':'Closing Matrix (Unavailable)';
-  $('#drbtn').textContent=v==='dr'?'กลับไปกรอกฟอร์ม':'Daily Report (Unavailable)';
+  $('#drbtn').textContent=v==='dr'?'กลับไปกรอกฟอร์ม':BACKEND==='gdb'?'Daily Report':'Daily Report (Unavailable)';
   if(v==='log')renderLog();if(v==='cov')renderCoverage();if(v==='cm')renderCM();if(v==='dr')renderDR();if(v==='form')draw();
   window.scrollTo(0,0)}
 let XPEND=false;
@@ -1478,7 +1483,7 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.zchk!=null&&t.dataset.zid){const z=ZN.rows.find(r=>r.id===t.dataset.zid);if(!z)return;const chk=Object.assign({},z.chk||{});chk[t.dataset.zchk]=t.checked;ZN.upd(z.id,{chk}).catch(()=>renderXtra(1))}});
 document.addEventListener('click',e=>{const t=e.target,b=t.closest&&t.closest('button');if(!b)return;const d=b.dataset;
   if(b.id==='cmbtn'){setView(curView()==='cm'?'form':'cm');return}
-  if(b.id==='drbtn'){setView(curView()==='dr'?'form':'dr');return}
+  if(b.id==='drbtn'){if(BACKEND==='gdb'){window.open('dr.html','_self');return}setView(curView()==='dr'?'form':'dr');return}
   if(b.id==='cm_add'){const n=$('#cm_name').value.trim();if(!n){$('#cm_name').focus();return}if(roBlock('dr_msg'))return;b.disabled=true;
     ZN.add({projectId:CURPROJ.id,name:n,ins:$('#cm_ins').value.trim(),tests:$('#cm_tests').value.trim(),chk:{},note:''}).then(()=>renderXtra(1)).catch(err=>{b.disabled=false;alert('เพิ่มไม่สำเร็จ: '+(err&&err.message||''))});return}
   if(d.zclose){if(roBlock())return;ZN.upd(d.zclose,{closedAt:today(),closedBy:myDisplayName()}).catch(()=>renderXtra(1));return}
