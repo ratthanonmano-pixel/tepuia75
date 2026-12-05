@@ -31,7 +31,7 @@
     rows: { x_daily: [], x_issues: [], x_drcfg: [] }, loaded: { x_daily: false, x_issues: false, x_drcfg: false },
     form: null, base: null, dirty: false, editSeq: 0, ourRevs: {}, conflict: null,
     saving: null, saveAgain: null, timer: null, activeCell: null,
-    addingSys: false, newSys: '', stale: false, note: { t: '', ok: true }, newIss: { text: '', owner: '' }, cfgDraft: null,
+    addingSys: false, newSys: '', stale: false, note: { t: '', ok: true }, newIss: { text: '', owner: '' }, issOpen: false, lineOpen: false, cfgDraft: null,
     plan: { open: null, add: null, ren: null, del: null },  // open: plan id in the zone editor; add: chosen file; ren/del: row being renamed / confirmed
     att: null, phDel: null,                              // photo being attached ({file, pdf, pages, page, busy, key, running}); photo asking to be deleted
     ovAll: false                                         // ภาพรวม: every system instead of the open one
@@ -347,29 +347,32 @@
       : '<p class="hint">ยังไม่มีรายชื่อพื้นที่ของระบบนี้ — ตั้งค่าในแท็บ “ตั้งค่า”</p>';
     var iss = DRC.openIssues(sysIssues()), closed = sysIssues().filter(function (i) { return i.status === 'closed'; })
       .sort(function (a, b) { return String(b.closedAt || '').localeCompare(String(a.closedAt || '')); }).slice(0, 10);
-    var issH = '<table class="iss"><tr><th style="width:6%">#</th><th>ปัญหา</th><th style="width:20%">ผู้รับผิดชอบ</th><th style="width:13%">เปิดเมื่อ</th><th style="width:10%">ค้าง (วัน)</th><th style="width:15%"></th></tr>' +
+    var issH = '<table class="iss"><tr class="ihead"><th style="width:6%">#</th><th>ปัญหา</th><th style="width:20%">ผู้รับผิดชอบ</th><th style="width:13%">เปิดเมื่อ</th><th style="width:10%">ค้าง (วัน)</th><th style="width:15%"></th></tr>' +
       (iss.map(function (i) {
         var age = DRC.daysBetween(i.opened, F.date);
         return '<tr data-issue="' + esc(i.id) + '"><td>' + esc(i.no) + '</td><td>' + esc(i.text) + '</td><td><input data-f="iso:' + esc(i.id) + '" data-isowner="' + esc(i.id) + '" value="' + esc(i.owner) + '" aria-label="ผู้รับผิดชอบ"></td><td>' + esc(DRC.fmtDate(i.opened)) +
           '</td><td class="age' + (age >= 3 ? ' old' : '') + '">' + (age == null ? '' : age) + '</td><td><button type="button" class="btn" data-isclose="' + esc(i.id) + '">ปิดเรื่อง ✓</button></td></tr>';
       }).join('') || '<tr><td colspan="6" class="hint">ไม่มีปัญหาค้าง</td></tr>') + '</table>' +
-      '<div class="addrow"><input data-f="is:text" placeholder="ปัญหาใหม่ เช่น รางยังไม่มา" aria-label="ปัญหาใหม่" value="' + esc(S.newIss.text) + '"><input data-f="is:owner" placeholder="ผู้รับผิดชอบ" aria-label="ผู้รับผิดชอบปัญหาใหม่" value="' + esc(S.newIss.owner) + '"><button type="button" class="btn" id="is_add">+ เพิ่มปัญหา</button></div>' +
+      '<div class="addrow"' + (S.issOpen ? '' : ' hidden') + '><input data-f="is:text" placeholder="ปัญหาใหม่ เช่น รางยังไม่มา" aria-label="ปัญหาใหม่" value="' + esc(S.newIss.text) + '"><input data-f="is:owner" placeholder="ผู้รับผิดชอบ" aria-label="ผู้รับผิดชอบปัญหาใหม่" value="' + esc(S.newIss.owner) + '"><button type="button" class="btn" id="is_add">+ เพิ่มปัญหา</button></div>' +
       (closed.length ? '<details class="closed"><summary>ปัญหาที่ปิดแล้วล่าสุด (' + closed.length + ')</summary><ul>' + closed.map(function (i) {
         return '<li>#' + esc(i.no) + ' ' + esc(i.text) + ' — ปิด ' + esc(DRC.fmtDate(i.closedAt)) + ' <button type="button" class="btn" data-isreopen="' + esc(i.id) + '">เปิดใหม่</button></li>';
       }).join('') + '</ul></details>' : '');
-    return '<section class="card"><div class="frow">' +
-      I('date', 'วันที่', 'date') + I('mpM', 'ช่างชาย ช (คน)', 'number', ' inputmode="numeric" min="0"') + I('mpF', 'ช่างหญิง ญ (คน)', 'number', ' inputmode="numeric" min="0"') +
-      I('tFrom', 'เวลาเริ่ม', 'time') + I('tTo', 'เวลาเลิก', 'time') +
+    return '<div class="dr-cols"><div class="dr-main"><section class="card"><div class="frow frow-date">' + I('date', 'วันที่', 'date') +
       '</div><div class="stline"><span id="dr_status"></span><span>ระบบ <b>' + esc(S.sys) + '</b>' + (prev ? ' · เทียบกับรายงาน ' + esc(DRC.fmtDate(prev.date)) : ' · ยังไม่มีรายงานก่อนหน้า') + '</span></div>' +
       '<div id="dr_conflict"></div></section>' +
       '<h3>ความคืบหน้า <span id="dr_stall"></span></h3>' + grid +
-      '<h3>ปัญหาค้าง (' + iss.length + ')</h3>' + issH +
+      '</div><aside class="dr-side"><section class="card"><div class="frow frow-lab">' +
+      I('mpM', 'ช่างชาย ช (คน)', 'number', ' inputmode="numeric" min="0"') + I('mpF', 'ช่างหญิง ญ (คน)', 'number', ' inputmode="numeric" min="0"') +
+      I('tFrom', 'เวลาเริ่ม', 'time') + I('tTo', 'เวลาเลิก', 'time') + '</div></section>' +
+      '<h3>ปัญหาค้าง (' + iss.length + ') <button type="button" class="btn" id="iss_open" aria-expanded="' + S.issOpen + '">+ เพิ่ม</button></h3>' + issH +
       '<h3>แผนพรุ่งนี้ / หมายเหตุ</h3><div class="two"><label class="f"><span>แผนพรุ่งนี้ (บรรทัดละ 1 ข้อ)</span><textarea data-f="plan" rows="4">' + esc(F.plan) + '</textarea></label>' +
       '<label class="f"><span>หมายเหตุ</span><textarea data-f="note" rows="4">' + esc(F.note) + '</textarea></label></div>' +
       '<h3>รูปแนบ <span class="hint">(' + photos().length + '/' + MAX_PH + ' · JPG, PNG หรือ PDF)</span></h3><div id="ph_box">' + photosHtml() + '</div>' +
-      '<div class="actions" id="dr_actions"><button type="button" class="btn" id="dr_new">เริ่มวันใหม่</button><button type="button" class="btn pri" id="dr_save">บันทึกรายงาน</button>' +
-      '<button type="button" class="btn" id="dr_copy">คัดลอกข้อความ</button><span id="dr_share_slot"><button type="button" class="btn line" id="dr_line">ส่ง LINE</button></span><span id="dr_msg" role="status"></span></div>' +
-      '<h3>ข้อความสำหรับ LINE</h3><textarea id="drtext" rows="14" readonly aria-label="ข้อความสำหรับ LINE"></textarea>';
+      '<details id="dr_linebox"' + (S.lineOpen ? ' open' : '') + '><summary>ดูข้อความที่จะส่ง LINE</summary><textarea id="drtext" rows="14" readonly aria-label="ข้อความสำหรับ LINE"></textarea></details>' +
+      '</aside></div>' +
+      '<div class="actions" id="dr_actions"><button type="button" class="btn" id="dr_new">เริ่มวันใหม่</button><span id="dr_msg" role="status"></span>' +
+      '<button type="button" class="btn" id="dr_copy">คัดลอกข้อความ</button><button type="button" class="btn" id="dr_save">บันทึกรายงาน</button>' +
+      '<span id="dr_share_slot"><button type="button" class="btn line" id="dr_line">ส่ง LINE</button></span></div>';
   }
   function cfgHtml() {
     var c = cfgOf(S.sys), left = renLeft(S.sys);
@@ -425,7 +428,7 @@
     var p = project();
     return DRC.lineText(currentReport(), prevReport(), sysIssues(), cfgOf(S.sys), p ? p.name : '');
   }
-  function paintText() { var t = $('#drtext'); if (t && S.form) t.value = lineText(); }
+  function paintText() { var t = $('#drtext'); if (t && S.form) { t.value = lineText(); t.rows = Math.max(4, t.value.split('\n').length + 1); } }
   function paintStall() {
     var el = $('#dr_stall'); if (!el || !S.form) return;
     var n = DRC.stalledCount(S.form, prevReport());
@@ -705,6 +708,7 @@
   async function copyText(txt) {
     try { await navigator.clipboard.writeText(txt); return true; } catch (e) {}
     var ta = $('#drtext'); if (!ta) return false;
+    var box = ta.closest('details'); if (box && !box.open) { box.open = true; S.lineOpen = true; }
     ta.removeAttribute('readonly'); ta.focus(); ta.select();
     var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
     ta.setAttribute('readonly', ''); return ok;
@@ -1297,6 +1301,7 @@
     if (t.id === 'ph_file') { var pf = t.files && t.files[0]; t.value = ''; choosePhotoFile(pf); }
     if (t.id === 'pl_file') { var file = t.files && t.files[0]; t.value = ''; choosePlanFile(file); }
   });
+  document.addEventListener('toggle', function (e) { if (e.target && e.target.id === 'dr_linebox') S.lineOpen = e.target.open; }, true);
   document.addEventListener('focusin', function (e) {
     var t = e.target, td = t.closest && t.closest('td.cell');
     if (!td) { if (!(t.closest && t.closest('.quick'))) closeQuick(); return; }
@@ -1319,7 +1324,7 @@
     if (b.closest('#shdlg')) { shareClick(b); return; }
     if (b.id === 'dr_line') { openShare(); return; }
     if (d.tab) { var tab = d.tab; switchTo(function () { S.tab = tab; closeQuick(); }); return; }
-    if (d.sys !== undefined) { var s = d.sys; if (s === S.sys) return; switchTo(function () { S.sys = s; lsSet('dr-sys:' + S.pid, s); S.cfgDraft = null; resetPlan(); S.newIss = { text: '', owner: '' }; openReport(today()); }); return; }
+    if (d.sys !== undefined) { var s = d.sys; if (s === S.sys) return; switchTo(function () { S.sys = s; lsSet('dr-sys:' + S.pid, s); S.cfgDraft = null; resetPlan(); S.newIss = { text: '', owner: '' }; S.issOpen = false; openReport(today()); }); return; }
     if (b.id === 'sys_add') { S.addingSys = true; renderChips(); var i = $('#sys_name'); if (i) i.focus(); return; }
     if (b.id === 'sys_add_x') { S.addingSys = false; S.newSys = ''; renderChips(); return; }
     if (b.id === 'sys_add_ok') { addSystem(); return; }
@@ -1334,7 +1339,7 @@
       saveReport(true).then(function (ok) { var x = $('#dr_save'); if (x) x.disabled = false; if (!ok && S.conflict) msg('ยังไม่ได้บันทึก — เลือก “โหลดฉบับล่าสุด” หรือ “บันทึกทับ”'); });
       return;
     }
-    if (b.id === 'dr_copy') { copyText(lineText()).then(function (ok) { msg(ok ? 'คัดลอกแล้ว ✓ ไปวางใน LINE ได้เลย' : 'คัดลอกอัตโนมัติไม่ได้ — กดค้างที่กล่องข้อความด้านล่างแล้วเลือกคัดลอกเอง', ok); }); return; }
+    if (b.id === 'dr_copy') { copyText(lineText()).then(function (ok) { msg(ok ? 'คัดลอกแล้ว ✓ ไปวางใน LINE ได้เลย' : 'คัดลอกอัตโนมัติไม่ได้ — กดค้างที่ข้อความในกล่อง “ดูข้อความที่จะส่ง LINE” แล้วเลือกคัดลอกเอง', ok); }); return; }
     if (b.id === 'dr_new') {
       switchTo(function () {
         var t = today(), had = !!findReport(t);
@@ -1352,6 +1357,12 @@
       S.base.id = c.row.id; S.base.updatedAt = c.row.updatedAt || ''; S.base.exists = true; S.conflict = null;
       paintConflict();
       saveReport(c.final, true).then(function (ok) { if (ok && !c.final) msg('บันทึกทับแล้ว ✓', true); });
+      return;
+    }
+    if (b.id === 'iss_open') {
+      S.issOpen = !S.issOpen; b.setAttribute('aria-expanded', String(S.issOpen));
+      var row = document.querySelector('#panel .addrow'); if (row) row.hidden = !S.issOpen;
+      if (S.issOpen) { var it = document.querySelector('[data-f="is:text"]'); if (it) it.focus(); }
       return;
     }
     if (b.id === 'is_add') { addIssue(b); return; }
@@ -1376,7 +1387,7 @@
     if (b.id === 'ph_del_x') { S.phDel = null; paintPhotos(); return; }
     if (d.phdelok) { deletePhoto(d.phdelok); return; }
     if (d.ov) { S.ovAll = d.ov === 'all'; if (S.ovAll) ovClear(); render(); return; }   // ทุกระบบ shows no plan image
-    if (d.ovsys !== undefined) { var os = d.ovsys; switchTo(function () { S.sys = os; S.ovAll = false; lsSet('dr-sys:' + S.pid, os); S.cfgDraft = null; resetPlan(); S.newIss = { text: '', owner: '' }; openReport(today()); }); return; }
+    if (d.ovsys !== undefined) { var os = d.ovsys; switchTo(function () { S.sys = os; S.ovAll = false; lsSet('dr-sys:' + S.pid, os); S.cfgDraft = null; resetPlan(); S.newIss = { text: '', owner: '' }; S.issOpen = false; openReport(today()); }); return; }
     if (d.ovopen) { var od = d.ovopen; switchTo(function () { S.tab = 'today'; openReport(od); window.scrollTo(0, 0); }); return; }
   });
   document.addEventListener('keydown', function (e) {
