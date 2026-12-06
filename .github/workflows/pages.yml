@@ -23,6 +23,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # Cache-bust: GitHub Pages caches files for 10 min, so iPads could keep an old .js
+      # after a deploy. Stamp every local script/style URL with this commit's id.
+      - name: Stamp asset URLs with the commit id
+        run: |
+          V="${GITHUB_SHA::7}"
+          for f in site/*.html; do
+            sed -i -E 's#(src|href)="([^":?]+\.(js|css))"#\1="\2?v='"$V"'"#g' "$f"
+          done
+          grep -ho 'src="[^":]*?v=[^"]*"' site/*.html | sort -u
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
