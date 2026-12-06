@@ -6,7 +6,12 @@
  *   stalled(v, pv)      same value as the previous report and still < 100 (numbers only)
  *   areaPct(prog, area, task|'*')   one cell, or the mean of all cells of the area
  *   summaryLine(rep, prev, issues)  "ภาพรวม 68% (+6%) · ช่าง ช6 ญ2 10:00-17:00" [+ "\n⚠️ …"]
- *   lineText(rep, prev, issues, cfg, projectName)   the LINE message of one system's report
+ *   lineText(rep, prev, issues, cfg, projectName)   the LINE message of one system's report (masks rep/prev itself)
+ *   areaTasksOf(cfg, area)  the tasks of one area: cfg.areaTasks[area] (in cfg.tasks order, unknown tasks dropped),
+ *                           or every cfg.tasks when the area has no list
+ *   maskReport(rep, cfg)    shallow copy of rep whose prog drops, for areas with an explicit areaTasks list only,
+ *                           cells of tasks not in areaTasksOf (areas with no list and areas not in cfg.areas
+ *                           keep every cell, as before areaTasks); null -> null; rep is never changed
  *   helpers: key(a,t), sysName(s), fmtV(v), fmtDate(iso), daysBetween(from,to), openIssues(list), docId(prefix,key)
  */
 (function (root) {
@@ -48,6 +53,25 @@
     if (task !== '*') return pctOf(prog[key(area, task)]);
     var pre = area + '|';
     return mean(Object.keys(prog).filter(function (k) { return k.indexOf(pre) === 0; }).map(function (k) { return pctOf(prog[k]); }));
+  }
+
+  function areaTasksOf(cfg, area) {
+    var tasks = (cfg && cfg.tasks) || [], own = cfg && cfg.areaTasks && cfg.areaTasks[area];
+    if (!Array.isArray(own)) return tasks;
+    return tasks.filter(function (t) { return own.indexOf(t) >= 0; });
+  }
+
+  function maskReport(rep, cfg) {
+    if (!rep) return null;
+    var out = Object.assign({}, rep), prog = rep.prog || {}, areas = (cfg && cfg.areas) || [], keep = {};
+    Object.keys(prog).forEach(function (k) {
+      var i = k.indexOf('|'), a = i < 0 ? k : k.slice(0, i), t = i < 0 ? '' : k.slice(i + 1);
+      var own = cfg && cfg.areaTasks && cfg.areaTasks[a];
+      // only an area with its own list is masked; areas with no list (old rows) keep every key exactly as before
+      if (areas.indexOf(a) < 0 || !Array.isArray(own) || areaTasksOf(cfg, a).indexOf(t) >= 0) keep[k] = prog[k];
+    });
+    out.prog = keep;
+    return out;
   }
 
   function fmtV(v) { v = String(v == null ? '' : v).trim(); return /^\d+(\.\d+)?$/.test(v) ? v + '%' : v; }
@@ -96,9 +120,9 @@
   }
 
   function lineText(rep, prev, issues, cfg, projectName) {
-    rep = rep || {};
+    rep = maskReport(rep || {}, cfg); prev = maskReport(prev, cfg);     // one rule for headline, stalled and detail
     var prog = rep.prog || {}, old = (prev && prev.prog) || {}, L = [];
-    var areas = (cfg && cfg.areas) || [], tasks = (cfg && cfg.tasks) || [];
+    var areas = (cfg && cfg.areas) || [];
     L.push('Daily report ' + fmtDate(rep.date) + ' — ' + sysName(rep.system));
     L.push(summaryLine(rep, prev, issues));
     if (has(projectName)) L.push('โครงการ: ' + projectName);
@@ -106,7 +130,7 @@
       (has(rep.tFrom) || has(rep.tTo) ? ' ' + (rep.tFrom || '') + '-' + (rep.tTo || '') : ''));
     L.push('--- ความคืบหน้า ---');
     areas.forEach(function (a) {
-      var ts = tasks.filter(function (t) { return has(prog[key(a, t)]); });
+      var ts = areaTasksOf(cfg, a).filter(function (t) { return has(prog[key(a, t)]); });
       if (!ts.length) return;
       L.push(a);
       ts.forEach(function (t) {
@@ -144,7 +168,7 @@
 
   var DRC = {
     NO_SYSTEM: NO_SYSTEM, has: has, key: key, sysName: sysName, pctOf: pctOf, overall: overall, delta: delta,
-    stalled: stalled, stalledCount: stalledCount, areaPct: areaPct, fmtV: fmtV, fmtDate: fmtDate,
+    stalled: stalled, stalledCount: stalledCount, areaPct: areaPct, areaTasksOf: areaTasksOf, maskReport: maskReport, fmtV: fmtV, fmtDate: fmtDate,
     daysBetween: daysBetween, openIssues: openIssues, summaryLine: summaryLine, lineText: lineText, docId: docId
   };
   if (typeof module === 'object' && module.exports) module.exports = DRC;

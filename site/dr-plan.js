@@ -18,7 +18,10 @@
  *   DRP.layout(w, h)             -> {cw, ch, ox, oy, s, pw, ph}  where a w×h plan sits in that image
  *   DRP.thumb(blob, max)         -> Promise<Blob image/jpeg>  small preview
  *   DRP.PC / DRP.shownPct(p) / DRP.pctColor(shown)   the zone colour scale: null none, 0 grey, 1–49 orange, 50–99 yellow, 100 green
- *   new DRP.ZoneEditor(el, plan, areas, onChange(zones))
+ *   new DRP.ZoneEditor(el, plan, ctx, onChange(zones))
+ *        ctx: {areas(), tasks(), tasksOf(area), saveArea({area, tasks, newTasks}) -> Promise (resolves once the
+ *        system's cfg row is written)}. After closing a zone (or แก้โซน) a sheet names its area (an existing one,
+ *        or a new name, prefilled Z<n>) and picks the area's tasks; the zone gets its area only after saveArea.
  *        zones [{area, pts:[[x,y],...]}] with x,y fractions 0–1 of the image, 4 decimals.
  *        One finger: tap = add point (draw mode) / select zone; drag = pan, or move a vertex of
  *        the selected zone. Two fingers: pinch-zoom / pan only — they never add points.
@@ -349,16 +352,17 @@
     return c;
   }
 
-  function ZoneEditor(el, plan, areas, onChange) {
+  function ZoneEditor(el, plan, ctx, onChange) {
     var zones = (plan.zones || []).map(function (z) { return { area: z.area, pts: (z.pts || []).map(function (p) { return [+p[0], +p[1]]; }) }; });
     var W = +plan.w || 0, H = +plan.h || 0, img = null, loaded = false, dead = false;
     var mode = 'view', draft = [], sel = -1, delArm = false, sheet = null;     // sheet: 'new' | 'edit' | null
+    var sd = null;              // sheet data: {all: tasks shown, on: ticked, extra: new tasks, picked: area whose tasks are shown, busy}
     var view = { s: 1, tx: 0, ty: 0 }, cw = 0, ch = 0, fitted = false;
     var ptrs = new Map(), g = null, multi = false;
 
     el.innerHTML = '<div class="ze-bar"></div><div class="ze-stage"><canvas aria-label="แบบ plan"></canvas><div class="ze-load">กำลังโหลดแบบ…</div></div><div class="ze-sheet" hidden></div>';
     var bar = el.querySelector('.ze-bar'), stage = el.querySelector('.ze-stage'), cv = el.querySelector('canvas'),
-      ld = el.querySelector('.ze-load'), sh = el.querySelector('.ze-sheet'), ctx = cv.getContext('2d');
+      ld = el.querySelector('.ze-load'), sh = el.querySelector('.ze-sheet'), g2 = cv.getContext('2d');
 
     DRP.loadPlanImage(plan.fileId).then(function (im) {
       if (dead) return;
@@ -369,7 +373,7 @@
       if (!dead) ld.textContent = 'โหลดแบบไม่สำเร็จ' + (e && e.code === 'OFFLINE' ? ' — ออฟไลน์' : '') + ' — กลับไปที่รายการแล้วเปิดใหม่';
     });
 
-    function color(a) { var i = areas.indexOf(a); if (i < 0) { i = 0; for (var k = 0; k < String(a).length; k++) i = (i * 31 + String(a).charCodeAt(k)) | 0; } return COLORS[Math.abs(i) % COLORS.length]; }
+    function color(a) { var i = ctx.areas().indexOf(a); if (i < 0) { i = 0; for (var k = 0; k < String(a).length; k++) i = (i * 31 + String(a).charCodeAt(k)) | 0; } return COLORS[Math.abs(i) % COLORS.length]; }
     function fit() {
       if (!W || !H || !cw || !ch) return;
       var s = Math.min(cw / W, ch / H) * 0.96;
@@ -394,40 +398,40 @@
       fit(); draw();
     }
     function path(pts) {
-      ctx.beginPath();
-      pts.forEach(function (p, i) { var x = p[0] * W, y = p[1] * H; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+      g2.beginPath();
+      pts.forEach(function (p, i) { var x = p[0] * W, y = p[1] * H; if (i) g2.lineTo(x, y); else g2.moveTo(x, y); });
     }
     function draw() {
       if (!cw || !ch) return;
       var dpr = cv.width / cw, s = view.s;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = '#0e0a06'; ctx.fillRect(0, 0, cv.width, cv.height);
+      g2.setTransform(1, 0, 0, 1, 0, 0);
+      g2.fillStyle = '#0e0a06'; g2.fillRect(0, 0, cv.width, cv.height);
       if (!W || !H) return;
-      ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * view.tx, dpr * view.ty);
-      if (img) ctx.drawImage(img, 0, 0, W, H); else { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
+      g2.setTransform(dpr * s, 0, 0, dpr * s, dpr * view.tx, dpr * view.ty);
+      if (img) g2.drawImage(img, 0, 0, W, H); else { g2.fillStyle = '#fff'; g2.fillRect(0, 0, W, H); }
       zones.forEach(function (z, i) {
         var c = color(z.area);
-        path(z.pts); ctx.closePath();
-        ctx.globalAlpha = i === sel ? 0.4 : 0.28; ctx.fillStyle = c; ctx.fill(); ctx.globalAlpha = 1;
-        ctx.lineWidth = (i === sel ? 4 : 2) / s; ctx.strokeStyle = i === sel ? '#E09A4C' : c; ctx.stroke();
+        path(z.pts); g2.closePath();
+        g2.globalAlpha = i === sel ? 0.4 : 0.28; g2.fillStyle = c; g2.fill(); g2.globalAlpha = 1;
+        g2.lineWidth = (i === sel ? 4 : 2) / s; g2.strokeStyle = i === sel ? '#E09A4C' : c; g2.stroke();
       });
       zones.forEach(function (z) {                 // labels on top of every zone
         var cx = 0, cy = 0; z.pts.forEach(function (p) { cx += p[0]; cy += p[1]; });
         cx = cx / z.pts.length * W; cy = cy / z.pts.length * H;
-        var fs = 15 / s; ctx.font = '700 ' + fs + 'px Sarabun, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        var tw = ctx.measureText(z.area).width;
-        ctx.fillStyle = 'rgba(25,18,11,.8)'; ctx.fillRect(cx - tw / 2 - 5 / s, cy - fs * 0.75, tw + 10 / s, fs * 1.5);
-        ctx.fillStyle = '#F2E6D8'; ctx.fillText(z.area, cx, cy);
+        var fs = 15 / s; g2.font = '700 ' + fs + 'px Sarabun, sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+        var tw = g2.measureText(z.area).width;
+        g2.fillStyle = 'rgba(25,18,11,.8)'; g2.fillRect(cx - tw / 2 - 5 / s, cy - fs * 0.75, tw + 10 / s, fs * 1.5);
+        g2.fillStyle = '#F2E6D8'; g2.fillText(z.area, cx, cy);
       });
       if (sel >= 0 && zones[sel]) zones[sel].pts.forEach(function (p) { dot(p, 9, '#E09A4C', '#2B1A0A'); });
       if (draft.length) {
-        path(draft); ctx.lineWidth = 3 / s; ctx.strokeStyle = '#E09A4C'; ctx.setLineDash([8 / s, 6 / s]); ctx.stroke(); ctx.setLineDash([]);
+        path(draft); g2.lineWidth = 3 / s; g2.strokeStyle = '#E09A4C'; g2.setLineDash([8 / s, 6 / s]); g2.stroke(); g2.setLineDash([]);
         draft.forEach(function (p, i) { dot(p, i === 0 ? 12 : 7, i === 0 && draft.length >= 3 ? '#5DBB63' : '#E09A4C', '#2B1A0A'); });
       }
     }
     function dot(p, r, fill, line) {
-      var s = view.s; ctx.beginPath(); ctx.arc(p[0] * W, p[1] * H, r / s, 0, Math.PI * 2);
-      ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 2 / s; ctx.strokeStyle = line; ctx.stroke();
+      var s = view.s; g2.beginPath(); g2.arc(p[0] * W, p[1] * H, r / s, 0, Math.PI * 2);
+      g2.fillStyle = fill; g2.fill(); g2.lineWidth = 2 / s; g2.strokeStyle = line; g2.stroke();
     }
 
     /* ---- toolbar + area sheet ---- */
@@ -438,7 +442,7 @@
         h = B('ze_undo', 'ย้อนจุด') + B('ze_cancel', 'เลิกวาด');
         hint = draft.length >= 3 ? 'แตะจุดแรก (สีเขียว) เพื่อปิดรูป · ' + draft.length + ' จุด' : 'แตะบนแบบเพื่อวางจุดมุมของโซน · ' + draft.length + ' จุด';
       } else if (sel >= 0) {
-        h = B('ze_area', 'เปลี่ยนพื้นที่') + '<button type="button" class="btn' + (delArm ? ' danger' : '') + '" id="ze_del">' + (delArm ? 'แตะอีกครั้งเพื่อลบ' : 'ลบโซน') + '</button>' + B('ze_done', 'เสร็จ', true);
+        h = B('ze_area', 'แก้โซน') + '<button type="button" class="btn' + (delArm ? ' danger' : '') + '" id="ze_del">' + (delArm ? 'แตะอีกครั้งเพื่อลบ' : 'ลบโซน') + '</button>' + B('ze_done', 'เสร็จ', true);
         hint = 'พื้นที่ <b>' + esc(zones[sel].area) + '</b> · ลากจุดสีส้มเพื่อแก้รูป';
       } else {
         h = B('ze_draw', '+ วาดโซน', true);
@@ -446,24 +450,134 @@
       }
       bar.innerHTML = h + B('ze_fit', 'พอดีจอ') + '<span class="ze-hint">' + hint + '</span>';
     }
+    /* The sheet: area buttons + ชื่อใหม่ (the area that is saved), the area's task chips, + งานใหม่, save / cancel. */
+    function nextName(areas) { var n = areas.length + 1; while (areas.indexOf('Z' + n) >= 0) n++; return 'Z' + n; }
+    function nameVal() { var i = sh.querySelector('#ze_name'); return i ? i.value.trim() : ''; }
+    /** show the tasks of `area` (an existing one), or all tasks ticked for a new name; tasks added here stay ticked */
+    function pickTasks(area) {
+      var known = ctx.areas().indexOf(area) >= 0;
+      sd.picked = known ? area : '';
+      sd.on = (known ? ctx.tasksOf(area) : ctx.tasks()).concat(sd.extra).slice();
+    }
     function openSheet(kind) {
       sheet = kind;
-      var cur = kind === 'edit' && zones[sel] ? zones[sel].area : '';
-      sh.innerHTML = '<p class="ze-title">' + (kind === 'new' ? 'โซนนี้คือพื้นที่ไหน?' : 'เปลี่ยนพื้นที่ของโซน') + '</p>' +
-        (areas.length ? '<div class="areas">' + areas.map(function (a) {
-          return '<button type="button" class="btn' + (a === cur ? ' pri' : '') + '" data-area="' + esc(a) + '">' + esc(a) + '</button>';
-        }).join('') + '</div>' : '<p class="ze-hint">ยังไม่มีรายชื่อพื้นที่ของระบบนี้ — เพิ่มในแท็บ “ตั้งค่า” ก่อน</p>') +
-        '<div class="areas" style="margin-top:10px">' + B('ze_sheet_x', 'ยกเลิก') + '</div>';
+      var areas = ctx.areas(), cur = kind === 'edit' && zones[sel] ? zones[sel].area : nextName(areas);
+      sd = { all: ctx.tasks().slice(), on: [], extra: [], picked: '', busy: false };
+      pickTasks(cur);
+      sh.innerHTML = '<p class="ze-title">โซนนี้คือพื้นที่ไหน?</p>' +
+        '<div class="ze-row"><div class="areas ze-areas"></div><label class="ze-name"><span>ชื่อใหม่</span><input id="ze_name" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="ชื่อพื้นที่" value="' + esc(cur) + '"></label></div>' +
+        '<p class="ze-sub">งานในโซนนี้</p><div class="areas ze-tasks"></div>' +
+        '<p class="ze-err" role="alert"></p>' +
+        '<div class="ze-acts">' + B('ze_sheet_x', 'ยกเลิก') + B('ze_save', 'บันทึกโซน', true) + '</div>';
       sh.hidden = false;
+      followKeyboard(true);
+      paintSheet();
     }
-    function closeSheet() { sheet = null; sh.hidden = true; sh.innerHTML = ''; }
+    /* iPad soft keyboard: keep the sheet (and its save row) above it while the sheet is open */
+    var vvOn = null;
+    function liftSheet() {
+      var vv = window.visualViewport; if (!vv || !sheet) return;
+      sh.style.bottom = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px';
+    }
+    function followKeyboard(on) {
+      if (vvOn) { vvOn.removeEventListener('resize', liftSheet); vvOn.removeEventListener('scroll', liftSheet); vvOn = null; }
+      sh.style.bottom = '';
+      var vv = on && window.visualViewport; if (!vv) return;
+      vvOn = vv; vv.addEventListener('resize', liftSheet); vv.addEventListener('scroll', liftSheet); liftSheet();
+    }
+    function paintSheet(adding) {
+      var name = nameVal(), typed = sh.querySelector('#ze_newtask');
+      typed = typed ? typed.value : '';
+      sh.querySelector('.ze-areas').innerHTML = ctx.areas().map(function (a) {
+        var on = a === name;
+        return '<button type="button" class="btn' + (on ? ' pri' : '') + '" data-area="' + esc(a) + '" aria-pressed="' + on + '">' + esc(a) + '</button>';
+      }).join('');
+      sh.querySelector('.ze-tasks').innerHTML = sd.all.concat(sd.extra).map(function (t) {
+        var on = sd.on.indexOf(t) >= 0;
+        return '<button type="button" class="btn chipt' + (on ? ' on' : '') + '" data-task="' + esc(t) + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(t) + '</button>';
+      }).join('') + (adding ? '<input id="ze_newtask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="ชื่องานใหม่" placeholder="ชื่องาน แล้วกด Enter">' : B('ze_addtask', '+ งานใหม่'));
+      if (adding) sh.querySelector('#ze_newtask').value = typed;
+      paintSave();
+    }
+    var NONE_ON = 'เลือกงานอย่างน้อย 1 งาน', NO_PIPE = 'ห้ามใช้เครื่องหมาย |';
+    function typedTask() { var i = sh.querySelector('#ze_newtask'); return i ? i.value.trim() : ''; }
+    function ticked() { return sd.all.concat(sd.extra).filter(function (t) { return sd.on.indexOf(t) >= 0; }); }
+    /** the save button: off while saving, with no name, or with no task ticked (a task still being typed counts) */
+    function paintSave() {
+      var sv = sh.querySelector('#ze_save'), none = !ticked().length && !typedTask();
+      sv.disabled = sd.busy || !nameVal() || none;
+      sv.textContent = sd.busy ? 'กำลังบันทึก…' : 'บันทึกโซน';
+      var e = sh.querySelector('.ze-err');
+      if (none) e.textContent = NONE_ON; else if (e.textContent === NONE_ON) e.textContent = '';
+    }
+    function sheetErr(t) { var e = sh.querySelector('.ze-err'); if (e) e.textContent = t || ''; }
+    /** a new task typed but not yet added with Enter is added now; false when it cannot be (has a '|') */
+    function commitTyped() {
+      var t = typedTask(); if (!t) return true;
+      if (t.indexOf('|') >= 0) { sheetErr(NO_PIPE); return false; }
+      addTask(t); return true;
+    }
+    function onName() {                          // typing: an existing name shows that area's tasks
+      var n = nameVal(), key = ctx.areas().indexOf(n) >= 0 ? n : '';
+      if (key !== sd.picked) pickTasks(n);
+      sheetErr(''); paintSheet(!!sh.querySelector('#ze_newtask'));
+    }
+    function addTask(t) {
+      t = String(t || '').trim();
+      if (t.indexOf('|') >= 0) { sheetErr(NO_PIPE); return; }
+      if (t) {
+        if (sd.all.indexOf(t) < 0 && sd.extra.indexOf(t) < 0) sd.extra.push(t);
+        if (sd.on.indexOf(t) < 0) sd.on.push(t);
+      }
+      paintSheet();
+    }
+    function saveSheet() {
+      if (sd.busy || !commitTyped()) return;
+      var area = nameVal();
+      if (!area) { sheetErr('ใส่ชื่อพื้นที่ก่อน'); return; }
+      if (area.indexOf('|') >= 0) { sheetErr(NO_PIPE); return; }
+      var tasks = ticked();
+      if (!tasks.length) { paintSave(); return; }
+      var newTasks = sd.extra.filter(function (t) { return sd.on.indexOf(t) >= 0; });
+      var kind = sheet, target = kind === 'edit' ? zones[sel] : null;
+      sd.busy = true; sheetErr(''); paintSheet();
+      Promise.resolve().then(function () { return ctx.saveArea({ area: area, tasks: tasks, newTasks: newTasks }); }).then(function () {
+        if (dead) return;
+        var changed = false;
+        if (kind === 'new' && draft.length >= 3) { zones.push({ area: area, pts: draft }); draft = []; mode = 'view'; changed = true; }
+        else if (kind === 'edit' && target && target.area !== area) { target.area = area; changed = true; }
+        closeSheet(); paintBar(); draw();
+        if (changed) emit();
+      }, function (e) {
+        if (dead || !sd) return;
+        sd.busy = false; paintSheet();
+        var c = e && e.code;                     // Thai only: never the raw error text
+        sheetErr(c === 'OFFLINE' ? 'บันทึกโซนไม่สำเร็จ — เชื่อมต่อระบบไม่ได้ — ลองอีกครั้ง'
+          : c === 'AUTH' ? 'เข้าสู่ระบบอีกครั้ง แล้วลองบันทึกใหม่' : 'บันทึกไม่สำเร็จ ลองอีกครั้ง');
+      });
+    }
+    function closeSheet() { followKeyboard(false); sheet = null; sd = null; sh.hidden = true; sh.innerHTML = ''; }
     function emit() { onChange(api.zones()); }
     function setMode(m) { mode = m; draft = []; sel = -1; delArm = false; closeSheet(); paintBar(); draw(); }
 
     function onClick(e) {
       var b = e.target.closest && e.target.closest('button'); if (!b || !el.contains(b)) return;
+      if (sd && sd.busy) return;                   // the sheet is saving: wait for it
       var id = b.id;
       if (id !== 'ze_del') delArm = false;
+      if (b.dataset.task !== undefined && sd) {
+        if (!commitTyped()) return;
+        var t = b.dataset.task, i = sd.on.indexOf(t);
+        if (i >= 0) sd.on.splice(i, 1); else sd.on.push(t);
+        paintSheet(); return;
+      }
+      if (b.dataset.area !== undefined && sd) {
+        if (!commitTyped()) return;
+        sh.querySelector('#ze_name').value = b.dataset.area;
+        pickTasks(b.dataset.area); sheetErr(''); paintSheet(); return;
+      }
+      if (id === 'ze_addtask') { paintSheet(true); sh.querySelector('#ze_newtask').focus(); return; }
+      if (id === 'ze_save') { saveSheet(); return; }
       if (id === 'ze_draw') setMode('draw');
       else if (id === 'ze_cancel' || id === 'ze_done') setMode('view');
       else if (id === 'ze_undo') { draft.pop(); closeSheet(); }
@@ -472,14 +586,21 @@
       else if (id === 'ze_del' && sel >= 0) {
         if (!delArm) delArm = true;
         else { zones.splice(sel, 1); sel = -1; delArm = false; closeSheet(); emit(); }
-      } else if (id === 'ze_sheet_x') closeSheet();
-      else if (b.dataset.area !== undefined) {
-        var a = b.dataset.area;
-        if (sheet === 'new' && draft.length >= 3) { zones.push({ area: a, pts: draft }); draft = []; mode = 'view'; }
-        else if (sheet === 'edit' && zones[sel]) zones[sel].area = a;
-        closeSheet(); emit();
-      }
+      } else if (id === 'ze_sheet_x') { if (sheet === 'new') { draft = []; mode = 'view'; } closeSheet(); }
       paintBar(); draw();
+    }
+    function onInput(e) {
+      if (!e.target || !sd) return;
+      if (e.target.id === 'ze_name') onName(); else if (e.target.id === 'ze_newtask') paintSave();
+    }
+    function onKey(e) {
+      var t = e.target; if (!t || !sd) return;
+      if (t.id === 'ze_name' && e.key === 'Enter') {   // Enter in the name = บันทึกโซน (when it can be saved)
+        e.preventDefault(); var sv = sh.querySelector('#ze_save'); if (sv && !sv.disabled) saveSheet(); return;
+      }
+      if (t.id !== 'ze_newtask') return;
+      if (e.key === 'Enter') { e.preventDefault(); addTask(t.value); }
+      else if (e.key === 'Escape') { e.preventDefault(); paintSheet(); }
     }
 
     /* ---- pointers: one finger taps / drags, two fingers only zoom and pan ---- */
@@ -538,6 +659,7 @@
     }
     function tap(p) {
       var n = norm(p);
+      if (sd && sd.busy) return;                   // the sheet is saving
       if (mode === 'draw') {
         if (sheet) return;
         if (draft.length >= 3 && dist(scr(draft[0]), p) <= HIT) { openSheet('new'); paintBar(); return; }
@@ -567,6 +689,8 @@
     cv.addEventListener('gesturestart', stop);
     cv.addEventListener('contextmenu', stop);
     el.addEventListener('click', onClick);
+    el.addEventListener('input', onInput);
+    el.addEventListener('keydown', onKey);
     var ro = window.ResizeObserver ? new ResizeObserver(resize) : null;
     if (ro) ro.observe(stage); else window.addEventListener('resize', resize);
     paintBar(); resize();
@@ -578,9 +702,11 @@
       /** client (viewport) coordinates of an image point given as fractions — for tests */
       screenOf: function (x, y) { var r = cv.getBoundingClientRect(), s = scr([x, y]); return { x: r.left + s.x, y: r.top + s.y }; },
       destroy: function () {
-        dead = true;
+        dead = true; followKeyboard(false);
         if (ro) ro.disconnect(); else window.removeEventListener('resize', resize);
         el.removeEventListener('click', onClick);
+        el.removeEventListener('input', onInput);
+        el.removeEventListener('keydown', onKey);
         free(cv);
       }
     };

@@ -58,13 +58,17 @@
     return Object.keys(m).sort(thSort);
   }
   function cfgRow(sys) { return cfgRows().filter(function (r) { return sysName(r.system) === sys; })[0] || null; }
-  function cfgOf(sys) {
-    var r = cfgRow(sys);
+  function cfgOf(sys) { return cfgFrom(cfgRow(sys)); }
+  /** a settings row (or null) as every caller sees it: missing fields filled with their defaults */
+  function cfgFrom(r) {
     return {
       areas: r && Array.isArray(r.areas) ? r.areas : [],
-      tasks: r && Array.isArray(r.tasks) && r.tasks.length ? r.tasks : DRTASKS
+      tasks: r && Array.isArray(r.tasks) && r.tasks.length ? r.tasks : DRTASKS,
+      areaTasks: r && r.areaTasks && typeof r.areaTasks === 'object' && !Array.isArray(r.areaTasks) ? r.areaTasks : {}
     };
   }
+  /** a report as every calculation sees it: only the cells of tasks its area has (DRC.maskReport) */
+  function masked(r, sys) { return DRC.maskReport(r, cfgOf(sys || S.sys)); }
   function newest(a, b) { return String(b.date).localeCompare(String(a.date)) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); }
   function reports(sys) { return ofSys('x_daily', sys).sort(newest); }
   function findReport(date, preferId) {
@@ -329,6 +333,7 @@
     if (S.tab === 'today') { paintStatus(); paintConflict(); paintText(); paintStall(); phThumbsLoad(); }
     paintMsg();
   }
+  var NA_TD = '<td class="na">—</td>';                // a task the area does not have: not editable, not counted
   function cellHtml(k, v, pv) {
     var st = DRC.stalled(v, pv);
     return '<td class="cell' + (st ? ' stall' : '') + '" data-cell="' + esc(k) + '"><input data-f="p:' + esc(k) + '" value="' + esc(v) + '" placeholder="% หรือ 5/14" autocomplete="off" aria-label="' + esc(k.replace('|', ' ')) + '">' +
@@ -343,7 +348,10 @@
     var I = function (k, label, type, extra) { return '<label class="f"><span>' + label + '</span><input data-f="' + k + '" type="' + type + '" value="' + esc(F[k]) + '"' + (extra || '') + '></label>'; };
     var grid = c.areas.length
       ? '<div class="gridwrap"><table class="drg"><tr><th>พื้นที่</th>' + c.tasks.map(function (t) { return '<th>' + esc(t) + '</th>'; }).join('') + '</tr>' +
-        c.areas.map(function (a) { return '<tr><td class="area">' + esc(a) + '</td>' + c.tasks.map(function (t) { var k = pk(a, t); return cellHtml(k, F.prog[k] || '', pp[k]); }).join('') + '</tr>'; }).join('') + '</table></div>'
+        c.areas.map(function (a) {
+          var own = DRC.areaTasksOf(c, a);
+          return '<tr><td class="area">' + esc(a) + '</td>' + c.tasks.map(function (t) { var k = pk(a, t); return own.indexOf(t) < 0 ? NA_TD : cellHtml(k, F.prog[k] || '', pp[k]); }).join('') + '</tr>';
+        }).join('') + '</table></div>'
       : '<p class="hint">ยังไม่มีรายชื่อพื้นที่ของระบบนี้ — ตั้งค่าในแท็บ “ตั้งค่า”</p>';
     var iss = DRC.openIssues(sysIssues()), closed = sysIssues().filter(function (i) { return i.status === 'closed'; })
       .sort(function (a, b) { return String(b.closedAt || '').localeCompare(String(a.closedAt || '')); }).slice(0, 10);
@@ -416,7 +424,13 @@
   function openEditor(box, p) {
     box.innerHTML = '<section class="card"><div class="plhead"><button type="button" class="btn" id="pl_back">← รายการแบบ</button><b>' + esc(p.name) + '</b><span id="pl_msg" role="status"></span></div><div id="zed"></div></section>';
     edFor = p.id;
-    ed = new DRP.ZoneEditor($('#zed'), p, cfgOf(S.sys).areas, function (z) { saveZones(p.id, z); });
+    var sys = S.sys;
+    ed = new DRP.ZoneEditor($('#zed'), p, {
+      areas: function () { return cfgOf(sys).areas; },
+      tasks: function () { return cfgOf(sys).tasks; },
+      tasksOf: function (a) { return DRC.areaTasksOf(cfgOf(sys), a); },
+      saveArea: function (o) { return saveArea(sys, o); }
+    }, function (z) { saveZones(p.id, z); });
   }
   function closeEditor() { if (ed) { ed.destroy(); ed = null; edFor = null; DRP.clearMemory(); } }   // decoded plans: iPad memory
   function resetPlan() {
@@ -426,12 +440,12 @@
   function currentReport() { return Object.assign({ system: S.sys }, S.form); }
   function lineText() {
     var p = project();
-    return DRC.lineText(currentReport(), prevReport(), sysIssues(), cfgOf(S.sys), p ? p.name : '');
+    return DRC.lineText(masked(currentReport()), masked(prevReport()), sysIssues(), cfgOf(S.sys), p ? p.name : '');
   }
   function paintText() { var t = $('#drtext'); if (t && S.form) { t.value = lineText(); t.rows = Math.max(4, t.value.split('\n').length + 1); } }
   function paintStall() {
     var el = $('#dr_stall'); if (!el || !S.form) return;
-    var n = DRC.stalledCount(S.form, prevReport());
+    var n = DRC.stalledCount(masked(S.form), masked(prevReport()));
     el.innerHTML = n ? '<span class="chip cwait">ไม่ขยับ ' + n + ' รายการ</span>' : '';
   }
   function paintStatus(busy) {
@@ -523,6 +537,19 @@
     var merge = name !== old && !!target && !cfgRow(old);
     if (name !== old && systems().indexOf(name) >= 0 && !resume && !merge) { msg('มีระบบชื่อ “' + name + '” อยู่แล้ว'); return; }
     var body = { type: 'cfg', projectId: S.pid, system: name, areas: lines(d.areas), tasks: lines(d.tasks) };
+    var oldRow = cfgRow(old);
+    if (oldRow && oldRow.areaTasks) {                    // per-area tasks follow the areas that are kept (and a rename)
+      var at = cfgOf(old).areaTasks, was = cfgOf(old).tasks;
+      // a task added here is added system-wide: it joins every area's own list; a removed task leaves them
+      var added = body.tasks.filter(function (t) { return was.indexOf(t) < 0; });
+      body.areaTasks = {};
+      body.areas.forEach(function (a) {
+        if (!Object.prototype.hasOwnProperty.call(at, a)) return;
+        var own = Array.isArray(at[a]) ? at[a] : null;
+        body.areaTasks[a] = own ? own.filter(function (t) { return body.tasks.indexOf(t) >= 0; })
+          .concat(added.filter(function (t) { return own.indexOf(t) < 0; })) : at[a];
+      });
+    }
     btn.disabled = true;
     var done = 0, total = 0;
     try {
@@ -541,12 +568,7 @@
           moves[i][1].system = name; done++;
         }
       }
-      if (!merge) {
-        var row = cfgRow(old), id = row ? row.id : freshId('c', S.pid + '|' + old, 'x_drcfg');
-        if (row) await DB.collection('x_drcfg').doc(id).update(body);
-        else await DB.collection('x_drcfg').doc(id).set(body);
-        upsertLocal('x_drcfg', Object.assign({}, row || { id: id }, body));
-      }
+      if (!merge) await writeCfg(old, body);
       if (name !== old) {
         lsSet('dr-ren:' + S.pid, null);
         S.sys = name; lsSet('dr-sys:' + S.pid, name); resetPlan();
@@ -564,6 +586,34 @@
       } else msg('บันทึกไม่สำเร็จ: ' + why);
     }
     finally { var b = $('#cf_save'); if (b) b.disabled = false; }
+  }
+  /** Write a system's settings row: its existing row is updated (never a second one), else the row is created. */
+  async function writeCfg(sys, body) {
+    var row = cfgRow(sys), id = row ? row.id : freshId('c', S.pid + '|' + sys, 'x_drcfg');
+    if (row) await DB.collection('x_drcfg').doc(id).update(body);
+    else await DB.collection('x_drcfg').doc(id).set(body);
+    upsertLocal('x_drcfg', Object.assign({}, row || { id: id }, body));
+  }
+  /** The zone sheet (แบบ plan): add the area and new tasks to the system's settings and set the area's tasks
+   *  (o.tasks; all of them -> no areaTasks key). The settings row is read fresh from the server first and
+   *  merged into (another device may have added areas since the last poll). A task new to the system joins
+   *  this area only: other areas keep the tasks they had. Rejects when the row could not be read or written. */
+  async function saveArea(sys, o) {
+    if (!ready()) throw new Error(XWAIT);
+    var area = String(o.area || '').trim();
+    if (!area) throw new Error('ไม่มีชื่อพื้นที่');
+    var row = cfgRow(sys), fresh = row;
+    if (row) { var g = await DB.collection('x_drcfg').doc(row.id).get(); if (g.exists) fresh = Object.assign({ id: row.id }, g.data()); }
+    var c = cfgFrom(fresh);
+    var areas = c.areas.slice(), tasks = c.tasks.slice(), at = Object.assign({}, c.areaTasks);
+    (o.newTasks || []).forEach(function (t) { t = String(t).trim(); if (t && tasks.indexOf(t) < 0) tasks.push(t); });
+    if (tasks.length > c.tasks.length) {                 // other areas with "all tasks" keep the old set, not the new column
+      c.areas.forEach(function (a) { if (a !== area && !Array.isArray(at[a])) at[a] = c.tasks.slice(); });
+    }
+    if (areas.indexOf(area) < 0) areas.push(area);
+    var own = tasks.filter(function (t) { return (o.tasks || []).indexOf(t) >= 0; });
+    if (own.length === tasks.length) delete at[area]; else at[area] = own;
+    await writeCfg(sys, { type: 'cfg', projectId: S.pid, system: sys, areas: areas, tasks: tasks, areaTasks: at });
   }
   async function addIssue(btn) {
     var tx = S.newIss.text.trim();
@@ -843,9 +893,9 @@
   }
   var isFinal = function (r) { return (r.status || 'final') === 'final'; };
   /** chart points: every saved (final) report, and the newest report even while it is a draft */
-  function chartPoints(reps) {
+  function chartPoints(reps, c) {
     return reps.filter(function (r, i) { return i === 0 || isFinal(r); }).slice().reverse()
-      .map(function (r) { return { date: r.date, pct: DRC.overall(r.prog), draft: !isFinal(r) }; })
+      .map(function (r) { return { date: r.date, pct: DRC.overall(DRC.maskReport(r, c).prog), draft: !isFinal(r) }; })
       .filter(function (p) { return p.pct !== null && /^\d{4}-\d\d-\d\d$/.test(p.date); });
   }
   function chartSvg(pts) {
@@ -908,7 +958,7 @@
       }).join('') + '</table></div>';
   }
   function sysOverHtml() {
-    var reps = reports(S.sys), last = reps[0] || null, prev = reps[1] || null, c = cfgOf(S.sys), plan = planRows(S.sys)[0] || null;
+    var reps = reports(S.sys), c = cfgOf(S.sys), last = DRC.maskReport(reps[0] || null, c), prev = DRC.maskReport(reps[1] || null, c), plan = planRows(S.sys)[0] || null;
     if (!last) return '<section class="card"><p class="hint">ระบบ <b>' + esc(S.sys) + '</b> ยังไม่มีรายงาน — เริ่มที่แท็บ “กรอกวันนี้”</p></section><h3>ปัญหาค้าง (ทุกระบบ)</h3>' + issuesHtml();
     var o = DRC.overall(last.prog), po = prev ? DRC.overall(prev.prog) : null, dt = deltaTxt(o, po), lp = last.prog || {};
     var head = '<section class="card ovhead"><span>ล่าสุด <b>' + esc(DRC.fmtDate(last.date)) + '</b> ' + (isFinal(last) ? '<span class="chip cok">บันทึกแล้ว</span>' : '<span class="chip cwait">ร่าง</span>') + '</span>' +
@@ -918,18 +968,20 @@
     var grid = c.areas.length
       ? '<div class="gridwrap"><table class="drg ovt" id="ov_table"><tr><th>พื้นที่</th>' + c.tasks.map(function (t) { return '<th>' + esc(t) + '</th>'; }).join('') + '</tr>' +
         c.areas.map(function (a) {
+          var own = DRC.areaTasksOf(c, a);
           return '<tr><td class="area">' + esc(a) + '</td>' + c.tasks.map(function (t) {
+            if (own.indexOf(t) < 0) return NA_TD;
             var k = pk(a, t), v = lp[k], bg = pctFill(DRC.pctOf(v));
             return '<td class="ovc' + (bg ? ' fill' : '') + '" data-ovcell="' + esc(k) + '"' + (bg ? ' style="background:' + bg + '"' : '') + '>' + (has(v) ? esc(DRC.fmtV(v)) : '') + '</td>';
           }).join('') + '</tr>';
         }).join('') + '</table></div>' + legendHtml()
       : '<p class="hint">ยังไม่มีรายชื่อพื้นที่ — ตั้งค่าในแท็บ “ตั้งค่า”</p>';
     var hist = '<ul class="ovhist" id="ov_hist">' + reps.slice(0, 90).map(function (r) {
-      return '<li><button type="button" class="btn" data-ovopen="' + esc(r.date) + '"><b>' + esc(DRC.fmtDate(r.date)) + '</b><span>' + (isFinal(r) ? 'บันทึกแล้ว' : 'ร่าง') + '</span><span>ภาพรวม ' + pctTxt(DRC.overall(r.prog)) + '</span>' +
+      return '<li><button type="button" class="btn" data-ovopen="' + esc(r.date) + '"><b>' + esc(DRC.fmtDate(r.date)) + '</b><span>' + (isFinal(r) ? 'บันทึกแล้ว' : 'ร่าง') + '</span><span>ภาพรวม ' + pctTxt(DRC.overall(DRC.maskReport(r, c).prog)) + '</span>' +
         ((r.photos || []).length ? '<span>รูป ' + r.photos.length + '</span>' : '') + '</button></li>';
     }).join('') + '</ul>';
     return head + '<h3>แบบ plan ระบายสีล่าสุด' + (plan ? ' <span class="hint">' + esc(plan.name || '') + ' · ภาพรวม</span>' : '') + '</h3>' + img +
-      '<h3>ภาพรวม % รายวัน</h3><section class="card">' + chartSvg(chartPoints(reps)) + '</section>' +
+      '<h3>ภาพรวม % รายวัน</h3><section class="card">' + chartSvg(chartPoints(reps, c)) + '</section>' +
       '<h3>ค่าล่าสุด พื้นที่ × งาน <span class="hint">(' + esc(DRC.fmtDate(last.date)) + ')</span></h3>' + grid +
       '<h3>ปัญหาค้าง (ทุกระบบ · เรียงตามจำนวนวัน)</h3>' + issuesHtml() +
       '<h3>แรงงาน 14 วัน</h3>' + labourHtml(reps) +
@@ -939,7 +991,7 @@
     var list = systems();
     if (!list.length) return '<p class="empty">ยังไม่มีระบบในโปรเจกต์นี้ — กด “+ เพิ่มระบบ” ด้านบน</p>';
     return '<div class="ovcards" id="ov_cards">' + list.map(function (s) {
-      var reps = reports(s), last = reps[0] || null, prev = reps[1] || null, o = last ? DRC.overall(last.prog) : null;
+      var reps = reports(s), c = cfgOf(s), last = DRC.maskReport(reps[0] || null, c), prev = DRC.maskReport(reps[1] || null, c), o = last ? DRC.overall(last.prog) : null;
       var po = prev ? DRC.overall(prev.prog) : null, dt = deltaTxt(o, po), st = last ? DRC.stalledCount(last, prev) : 0;
       var iss = DRC.openIssues(ofSys('x_issues', s)).length;
       return '<button type="button" class="ovcard" data-ovsys="' + esc(s) + '" data-pct="' + (o === null ? '' : Math.round(o)) + '" data-delta="' + esc(dt) + '" data-stalled="' + st + '" data-issues="' + iss + '">' +
@@ -952,7 +1004,7 @@
   /** what the latest painted plan is drawn from (null: nothing to draw) */
   function ovWant() {
     if (S.tab !== 'over' || S.ovAll || !S.sys) return null;
-    var reps = reports(S.sys), last = reps[0], plan = planRows(S.sys)[0], pr = project();
+    var c = cfgOf(S.sys), reps = reports(S.sys).slice(0, 2).map(function (r) { return DRC.maskReport(r, c); }), last = reps[0], plan = planRows(S.sys)[0], pr = project();
     if (!last || !plan) return null;
     var w = {
       plan: { name: plan.name || '', fileId: plan.fileId, w: plan.w, h: plan.h, zones: clone(plan.zones || []) },
@@ -1009,9 +1061,9 @@
   }
   /** everything a plan's image is drawn from; an image whose signature differs from this is stale */
   function shInputs(p) {
-    var pr = project(), prev = prevReport();
+    var pr = project(), prev = masked(prevReport());
     var inp = {
-      rep: clone(currentReport()), prev: prev ? { prog: clone(prev.prog || {}) } : null, task: SH.task,
+      rep: clone(masked(currentReport())), prev: prev ? { prog: clone(prev.prog || {}) } : null, task: SH.task,
       meta: { project: pr ? pr.name || '' : '', system: S.sys, date: S.form.date },
       plan: { name: p.name || '', fileId: p.fileId, w: p.w, h: p.h, zones: clone(p.zones || []) }
     };

@@ -59,6 +59,8 @@ th{color:var(--acc);font-weight:600;font-size:14px}
 .drg td.cell{position:relative;min-width:130px}
 .drg td.cell.stall{background:rgba(224,154,76,.20)}
 .drg td.cell input{text-align:center;font-size:17px}
+.drg td.na{text-align:center;vertical-align:middle;color:var(--mute);height:calc(var(--t) + 15px)}
+.ovt td.na{height:auto}
 .prev{font-size:12.5px;color:var(--mute);margin-top:2px}
 .stallb{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:#3D3015;color:#F5D98A;border:1px solid #8A6A1E;font-weight:700;font-size:12px}
 .quick{position:absolute;z-index:20;left:50%;top:100%;transform:translateX(-50%);display:flex;gap:4px;padding:6px;background:var(--panel);border:1px solid var(--acc2);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.45)}
@@ -101,6 +103,15 @@ details{margin-top:10px}summary{cursor:pointer;min-height:var(--t);display:flex;
 .ze-sheet{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel);border-top:2px solid var(--acc2);box-shadow:0 -8px 30px rgba(0,0,0,.5);padding:12px 18px calc(14px + env(safe-area-inset-bottom,0px));max-height:55vh;overflow:auto}
 .ze-sheet .ze-title{margin:0 0 8px;font-weight:700}
 .ze-sheet .areas{display:flex;flex-wrap:wrap;gap:8px}
+.ze-sheet .ze-row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+.ze-sheet .ze-name{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);white-space:nowrap}
+.ze-sheet .ze-name input{width:170px}
+.ze-sheet .ze-sub{margin:12px 0 6px;font-size:14px;color:var(--mute)}
+.ze-sheet .chipt{border-radius:22px}.ze-sheet .chipt.on{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:700}
+.ze-sheet #ze_addtask{border-style:dashed;color:var(--acc);border-radius:22px}
+.ze-sheet #ze_newtask{width:220px}
+.ze-sheet .ze-err{margin:8px 0 0;font-size:14px;color:var(--bad)}.ze-sheet .ze-err:empty{display:none}
+.ze-sheet .ze-acts{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
 #pl_file,#ph_file{position:absolute;left:0;top:0;width:0;height:0;min-width:0;min-height:0;padding:0;border:0;opacity:0;overflow:hidden}
 .btn.line{background:#06C755;border-color:#05A847;color:#fff;font-weight:700}
 .btn.line:disabled{background:#2E4A36;border-color:#3C5A44;color:#C9D8CC}
