@@ -34,12 +34,14 @@
     addingSys: false, newSys: '', stale: false, note: { t: '', ok: true }, newIss: { text: '', owner: '' }, issOpen: false, lineOpen: false, cfgDraft: null,
     plan: { open: null, add: null, ren: null, del: null },  // open: plan id in the zone editor; add: chosen file; ren/del: row being renamed / confirmed
     att: null, phDel: null,                              // photo being attached ({file, pdf, pages, page, busy, key, running}); photo asking to be deleted
-    ovAll: false                                         // ภาพรวม: every system instead of the open one
+    ovAll: false,                                        // ภาพรวม: every system instead of the open one
+    reorder: null                                        // จัดลำดับพื้นที่: {start, order, saving} while the grid is in reorder mode
   };
   var DB = null, subscribed = false;
   var ed = null, edFor = null, zq = {};                 // zone editor + its plan id; per-plan zone save queues
   var MAX_PH = 4, phThumbs = {};                        // photo thumbnails by fileId: {url} | {fail} | {busy}
   var OV = { tok: 0, sig: '', url: '', fail: '', busy: '', used: false };   // ภาพรวม: the latest painted plan (display size)
+  var DRAG = null;                                      // the grid row being dragged by its ≡ handle: {id, tr}
 
   /* ---------------- data helpers ---------------- */
   function ready() { return COLS.every(function (c) { return S.loaded[c]; }); }
@@ -317,6 +319,7 @@
     var box = $('#panel');
     if (S.tab !== 'over') ovClear();
     if (!S.me) { box.innerHTML = ''; return; }
+    if (DRAG && S.tab === 'today') { S.stale = true; return; }   // a snapshot mid-drag: rebuilt when the drag ends
     if (!S.projLoaded || !ready()) { box.innerHTML = '<p class="empty">กำลังโหลดข้อมูล…</p>'; return; }
     if (!S.pid) { box.innerHTML = '<p class="empty">เลือกโปรเจกต์ด้านบนก่อน</p>'; return; }
     var editing = S.tab === 'plan' && S.sys && S.plan.open && planRow(S.plan.open);
@@ -334,10 +337,20 @@
     paintMsg();
   }
   var NA_TD = '<td class="na">—</td>';                // a task the area does not have: not editable, not counted
-  function cellHtml(k, v, pv) {
+  function cellHtml(k, v, pv, lock) {
     var st = DRC.stalled(v, pv);
-    return '<td class="cell' + (st ? ' stall' : '') + '" data-cell="' + esc(k) + '"><input data-f="p:' + esc(k) + '" value="' + esc(v) + '" placeholder="% หรือ 5/14" autocomplete="off" aria-label="' + esc(k.replace('|', ' ')) + '">' +
-      '<div class="prev">' + prevHtml(v, pv) + '</div>' + (S.activeCell === k ? quickHtml(v) : '') + '</td>';
+    return '<td class="cell' + (st ? ' stall' : '') + '" data-cell="' + esc(k) + '"><input data-f="p:' + esc(k) + '" value="' + esc(v) + '" placeholder="% หรือ 5/14" autocomplete="off" aria-label="' + esc(k.replace('|', ' ')) + '"' + (lock ? ' disabled' : '') + '>' +
+      '<div class="prev">' + prevHtml(v, pv) + '</div>' + (!lock && S.activeCell === k ? quickHtml(v) : '') + '</td>';
+  }
+  /** areas in the order being arranged: kept ones in that order, then any added meanwhile (another device / a poll) */
+  function mergeOrder(order, areas) {
+    return order.filter(function (a) { return areas.indexOf(a) >= 0; }).concat(areas.filter(function (a) { return order.indexOf(a) < 0; }));
+  }
+  function sameList(a, b) { return a.length === b.length && a.every(function (x, i) { return x === b[i]; }); }
+  function reorderBtnHtml(n) {
+    var R = S.reorder;
+    if (!R && n < 2) return '';
+    return '<button type="button" class="btn' + (R ? ' pri' : '') + '" id="dr_reorder" aria-pressed="' + !!R + '"' + (R && R.saving ? ' disabled' : '') + '>' + (R ? 'เสร็จ' : 'จัดลำดับพื้นที่') + '</button>';
   }
   function prevHtml(v, pv) { return has(pv) ? 'ก่อนหน้า: ' + esc(DRC.fmtV(pv)) + (DRC.stalled(v, pv) ? '<b class="stallb">ไม่ขยับ</b>' : '') : ''; }
   function quickHtml(v) {
@@ -346,11 +359,13 @@
   function formHtml() {
     var F = S.form, prev = prevReport(), c = cfgOf(S.sys), pp = (prev && prev.prog) || {};
     var I = function (k, label, type, extra) { return '<label class="f"><span>' + label + '</span><input data-f="' + k + '" type="' + type + '" value="' + esc(F[k]) + '"' + (extra || '') + '></label>'; };
-    var grid = c.areas.length
-      ? '<div class="gridwrap"><table class="drg"><tr><th>พื้นที่</th>' + c.tasks.map(function (t) { return '<th>' + esc(t) + '</th>'; }).join('') + '</tr>' +
-        c.areas.map(function (a) {
+    var R = S.reorder, areas = R ? (R.order = mergeOrder(R.order, c.areas)) : c.areas;
+    var grid = areas.length
+      ? '<div class="gridwrap"><table class="drg' + (R ? ' reorder' : '') + '"><tr><th>พื้นที่</th>' + c.tasks.map(function (t) { return '<th>' + esc(t) + '</th>'; }).join('') + '</tr>' +
+        areas.map(function (a) {
           var own = DRC.areaTasksOf(c, a);
-          return '<tr><td class="area">' + esc(a) + '</td>' + c.tasks.map(function (t) { var k = pk(a, t); return own.indexOf(t) < 0 ? NA_TD : cellHtml(k, F.prog[k] || '', pp[k]); }).join('') + '</tr>';
+          return '<tr data-area="' + esc(a) + '"><td class="area">' + (R ? '<button type="button" class="drh" data-drh="' + esc(a) + '" aria-label="ลากเพื่อย้าย ' + esc(a) + '">≡</button>' : '') + esc(a) + '</td>' +
+            c.tasks.map(function (t) { var k = pk(a, t); return own.indexOf(t) < 0 ? NA_TD : cellHtml(k, F.prog[k] || '', pp[k], !!R); }).join('') + '</tr>';
         }).join('') + '</table></div>'
       : '<p class="hint">ยังไม่มีรายชื่อพื้นที่ของระบบนี้ — ตั้งค่าในแท็บ “ตั้งค่า”</p>';
     var iss = DRC.openIssues(sysIssues()), closed = sysIssues().filter(function (i) { return i.status === 'closed'; })
@@ -368,7 +383,7 @@
     return '<div class="dr-cols"><div class="dr-main"><section class="card"><div class="frow frow-date">' + I('date', 'วันที่', 'date') +
       '</div><div class="stline"><span id="dr_status"></span><span>ระบบ <b>' + esc(S.sys) + '</b>' + (prev ? ' · เทียบกับรายงาน ' + esc(DRC.fmtDate(prev.date)) : ' · ยังไม่มีรายงานก่อนหน้า') + '</span></div>' +
       '<div id="dr_conflict"></div></section>' +
-      '<h3>ความคืบหน้า <span id="dr_stall"></span></h3>' + grid +
+      '<h3>ความคืบหน้า <span id="dr_stall"></span>' + reorderBtnHtml(c.areas.length) + '</h3>' + grid +
       '</div><aside class="dr-side"><section class="card"><div class="frow frow-lab">' +
       I('mpM', 'ช่างชาย ช (คน)', 'number', ' inputmode="numeric" min="0"') + I('mpF', 'ช่างหญิง ญ (คน)', 'number', ' inputmode="numeric" min="0"') +
       I('tFrom', 'เวลาเริ่ม', 'time') + I('tTo', 'เวลาเลิก', 'time') + '</div></section>' +
@@ -505,7 +520,7 @@
     if (!S.projects.some(function (x) { return x.id === p.id; })) S.projects = S.projects.concat([p]);
     switchTo(function () { S.pid = p.id; lsSet('dr-proj', p.id); S.sys = ''; resetPlan(); S.form = null; S.base = null; if (ready()) pickSystem(); S.note = { t: 'สร้างโปรเจกต์ ' + name + ' แล้ว ✓ ต่อไปกด + เพิ่มระบบ', ok: true }; });
   }
-  async function switchTo(fn) { await flush(); S.note = { t: '', ok: true }; fn(); render(); }
+  async function switchTo(fn) { await flush(); S.note = { t: '', ok: true }; S.reorder = null; DRAG = null; fn(); render(); }
   function setProg(k, v) {
     v = String(v);
     if (has(v)) S.form.prog[k] = v; else delete S.form.prog[k];
@@ -614,6 +629,54 @@
     var own = tasks.filter(function (t) { return (o.tasks || []).indexOf(t) >= 0; });
     if (own.length === tasks.length) delete at[area]; else at[area] = own;
     await writeCfg(sys, { type: 'cfg', projectId: S.pid, system: sys, areas: areas, tasks: tasks, areaTasks: at });
+  }
+  /** จัดลำดับพื้นที่ → เสร็จ: save the arranged order as cfg.areas only. The settings row is read fresh first
+   *  (like saveArea) and areas added there meanwhile are kept, after the arranged ones. Nothing is written when the
+   *  order did not change. On failure the grid stays in reorder mode so เสร็จ can be pressed again. */
+  async function saveOrder() {
+    var R = S.reorder, sys = S.sys;
+    if (!R || R.saving) return;
+    var LOST = 'บันทึกลำดับพื้นที่ไม่ได้ — ไม่พบการตั้งค่าของระบบนี้ (อาจถูกลบหรือเปลี่ยนชื่อจากเครื่องอื่น) — โหลดหน้าใหม่แล้วลองอีกครั้ง';
+    if (!cfgRow(sys)) { S.reorder = null; msg(LOST); render(); return; }
+    if (sameList(mergeOrder(R.order, R.start), R.start)) { S.reorder = null; render(); return; }
+    if (!ready()) { msg(XWAIT); return; }
+    R.saving = true; render();
+    try {
+      var row = cfgRow(sys), g = row ? await DB.collection('x_drcfg').doc(row.id).get() : null;
+      if (!g || !g.exists) { if (S.reorder === R) S.reorder = null; msg(LOST); render(); return; }
+      var fresh = Object.assign({ id: row.id }, g.data());
+      upsertLocal('x_drcfg', fresh);
+      var cur = cfgFrom(fresh).areas, areas = mergeOrder(R.order, cur);
+      if (!sameList(areas, cur)) { await writeCfg(sys, { areas: areas }); rebaseDraft(R.start, areas); }
+      if (S.reorder === R) S.reorder = null;
+      msg('บันทึกลำดับพื้นที่แล้ว ✓', true);
+    } catch (e) {
+      R.saving = false;
+      msg('บันทึกลำดับพื้นที่ไม่สำเร็จ' + (e && e.code === 'OFFLINE' ? ' — เชื่อมต่อระบบไม่ได้' : '') + ' — กด “เสร็จ” เพื่อลองอีกครั้ง');
+    }
+    render();
+  }
+  /** an unsaved ตั้งค่า draft takes the saved order: areas it removed stay out, areas it added stay at the end
+   *  (an area new since the mode began, unknown to the draft, is kept) */
+  function rebaseDraft(start, areas) {
+    var d = S.cfgDraft; if (!d) return;
+    var mine = String(d.areas || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+    var kept = areas.filter(function (a) { return mine.indexOf(a) >= 0 || start.indexOf(a) < 0; });
+    d.areas = kept.concat(mine.filter(function (a) { return kept.indexOf(a) < 0; })).join('\n');
+  }
+  /** move grid row d before row b (null: to the end) by moving the rows around it — d itself stays in the
+   *  document, so the pointer capture of its handle is not lost */
+  function placeRow(d, b) {
+    var tb = d.parentNode, rows = [].slice.call(tb.children), i = rows.indexOf(d), j = b ? rows.indexOf(b) : rows.length, k;
+    if (j > i) { for (k = i + 1; k < j; k++) tb.insertBefore(rows[k], d); }
+    else if (j < i) { var after = d.nextSibling; for (k = j; k < i; k++) tb.insertBefore(rows[k], after); }
+  }
+  function dragEnd(e) {
+    if (!DRAG || e.pointerId !== DRAG.id) return;
+    var tr = DRAG.tr; DRAG = null;
+    tr.classList.remove('drag');
+    if (S.reorder && tr.parentNode) S.reorder.order = [].slice.call(tr.parentNode.querySelectorAll('tr[data-area]')).map(function (r) { return r.dataset.area; });
+    if (S.stale) { S.stale = false; render(); }
   }
   async function addIssue(btn) {
     var tx = S.newIss.text.trim();
@@ -1366,9 +1429,34 @@
     if (S.stale) setTimeout(function () { if (S.stale && !typing()) { S.stale = false; render(); } }, 0);
   });
   document.addEventListener('pointerdown', function (e) {
+    var h = e.target.closest && e.target.closest('[data-drh]');
+    if (h) {                                                    // จัดลำดับพื้นที่: drag a row by its ≡ handle only
+      if (!S.reorder || S.reorder.saving || DRAG || e.button > 0) return;
+      e.preventDefault();
+      DRAG = { id: e.pointerId, tr: h.closest('tr') };
+      DRAG.tr.classList.add('drag');
+      try { h.setPointerCapture(e.pointerId); } catch (x) {}
+      return;
+    }
     if (e.target.closest && e.target.closest('.quick')) { e.preventDefault(); return; }   // keep the cell focused
     if (!(e.target.closest && e.target.closest('td.cell'))) closeQuick();
   });
+  document.addEventListener('pointermove', function (e) {
+    if (!DRAG || e.pointerId !== DRAG.id) return;
+    e.preventDefault();
+    var d = DRAG.tr, before = null;
+    [].slice.call(d.parentNode.querySelectorAll('tr[data-area]')).some(function (r) {
+      if (r === d) return false;
+      var bb = r.getBoundingClientRect();
+      if (e.clientY < bb.top + bb.height / 2) { before = r; return true; }
+      return false;
+    });
+    placeRow(d, before);
+  });
+  document.addEventListener('pointerup', dragEnd);
+  document.addEventListener('pointercancel', dragEnd);
+  document.addEventListener('lostpointercapture', dragEnd);   // a drag whose pointerup never comes must not freeze the panel
+  window.addEventListener('blur', function () { if (DRAG) dragEnd({ pointerId: DRAG.id }); });
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button'); if (!b) return;
     var d = b.dataset;
@@ -1385,6 +1473,12 @@
       var k = td.dataset.cell; td.querySelector('input').value = d.q; setProg(k, d.q);
       closeQuick(); var inp = td.querySelector('input'); if (inp) inp.blur();
       return;
+    }
+    if (b.id === 'dr_reorder') {
+      if (S.reorder) { saveOrder(); return; }
+      var ar = cfgOf(S.sys).areas.slice();
+      closeQuick(); S.reorder = { start: ar, order: ar.slice(), saving: false }; S.note = { t: '', ok: true };
+      render(); return;
     }
     if (b.id === 'dr_save') {
       b.disabled = true;
