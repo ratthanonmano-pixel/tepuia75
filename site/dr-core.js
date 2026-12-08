@@ -1,22 +1,36 @@
 /* DRC — pure Daily Report helpers (no DOM). Browser: global DRC. Node: require('./dr-core.js').
  *
  *   pctOf(v)            "80" / "80%" -> 80, "5/14" -> 35.71…, "" / "-" / other text -> null
- *   overall(prog)       mean of the non-null pctOf of every cell ({"area|task": value}) -> number|null
+ *   overall(prog, cfg?) mean of the non-null pctOf of every cell ({"area|task": value}) -> number|null;
+ *                       with cfg.taskWeights set: the weighted mean Σ w·v / Σ w over the non-null cells (w = weightOf)
+ *   weightOf(cfg, task) a task's weight: 1 for every task when cfg.taskWeights is missing/empty, else taskWeights[task] || 0
+ *   unweightedTasks(cfg)  the cfg.tasks with no entry in a non-empty cfg.taskWeights (they count 0); [] with no weights
+ *   projOverall(sysPcts, projCfg)  a project's % from its systems' % ({system: pct|null}): the mean of the non-null ones;
+ *                       with projCfg.sysWeights set: Σ w·v / Σ w over the non-null ones (w = sysWeights[system] || 0)
+ *   unweightedSystems(systems, projCfg)  the systems with no entry in a non-empty projCfg.sysWeights; [] with no weights
  *   delta(cur, prev)    cur - prev, null when either is null
  *   stalled(v, pv)      same value as the previous report and still < 100 (numbers only)
- *   areaPct(prog, area, task|'*')   one cell, or the mean of all cells of the area
- *   summaryLine(rep, prev, issues)  "ภาพรวม 68% (+6%) · ช่าง ช6 ญ2 10:00-17:00" [+ "\n⚠️ …"]
+ *   areaPct(prog, area, task|'*', cfg?)   one cell, or the (weighted, as overall) mean of all cells of the area
+ *   summaryLine(rep, prev, issues, cfg?)  "ภาพรวม 68% (+6%) · ช่าง ช6 ญ2 10:00-17:00" [+ "\n⚠️ …"]
  *   lineText(rep, prev, issues, cfg, projectName)   the LINE message of one system's report (masks rep/prev itself)
  *   areaTasksOf(cfg, area)  the tasks of one area: cfg.areaTasks[area] (in cfg.tasks order, unknown tasks dropped),
  *                           or every cfg.tasks when the area has no list
  *   maskReport(rep, cfg)    shallow copy of rep whose prog drops, for areas with an explicit areaTasks list only,
  *                           cells of tasks not in areaTasksOf (areas with no list and areas not in cfg.areas
  *                           keep every cell, as before areaTasks); null -> null; rep is never changed
+ *   DRTASKS                 the default task list of a system with no settings row (or no tasks)
+ *   cfgFrom(row)            an x_drcfg settings row (or null) as every caller sees it: missing/bad fields filled with defaults
+ *                           {areas, tasks, areaTasks, taskWeights}
+ *   isCfgRow(row)           an x_drcfg row that is a system's settings: not {type:'plan'} and not {type:'proj'} (legacy rows have no type)
+ *   projCfgFrom(row)        a project's {type:'proj'} row (or null) as DRC.projOverall takes it: {sysWeights} ({} with none)
+ *   sortIssues(list, today) open issues [{i, age}] (age = days since opened), oldest first (no date last), then by no
  *   helpers: key(a,t), sysName(s), fmtV(v), fmtDate(iso), daysBetween(from,to), openIssues(list), docId(prefix,key)
  */
 (function (root) {
   'use strict';
   var NO_SYSTEM = 'ไม่ระบุระบบ';
+
+  var DRTASKS = ['เดินท่อลงตำแหน่ง', 'เดินท่อ lamp', 'ร้อยสาย', 'ติดตั้งอุปกรณ์'];
 
   function has(v) { return v != null && String(v).trim() !== ''; }
   function key(area, task) { return area + '|' + task; }
@@ -36,9 +50,45 @@
     return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null;
   }
 
-  function overall(prog) {
+  function weighted(cfg) { var w = cfg && cfg.taskWeights; return !!w && typeof w === 'object' && Object.keys(w).length > 0; }
+  function weightOf(cfg, task) { return weighted(cfg) ? (+cfg.taskWeights[task] || 0) : 1; }
+  function unweightedTasks(cfg) {
+    if (!weighted(cfg)) return [];
+    return ((cfg && cfg.tasks) || []).filter(function (t) { return !Object.prototype.hasOwnProperty.call(cfg.taskWeights, t); });
+  }
+  function taskOf(k) { var i = k.indexOf('|'); return i < 0 ? '' : k.slice(i + 1); }
+  /** mean of the cells `keys` of prog; with weights: Σ w·v / Σ w over the non-null cells (weight 0: not counted) */
+  function cellMean(prog, keys, cfg) {
+    if (!weighted(cfg)) return mean(keys.map(function (k) { return pctOf(prog[k]); }));   // exactly as before weights
+    var sw = 0, s = 0;
+    keys.forEach(function (k) {
+      var v = pctOf(prog[k]), w = weightOf(cfg, taskOf(k));
+      if (v === null || !(w > 0)) return;
+      sw += w; s += w * v;
+    });
+    return sw ? s / sw : null;
+  }
+
+  function overall(prog, cfg) {
     if (!prog) return null;
-    return mean(Object.keys(prog).map(function (k) { return pctOf(prog[k]); }));
+    return cellMean(prog, Object.keys(prog), cfg);
+  }
+
+  function sysWeighted(pc) { var w = pc && pc.sysWeights; return !!w && typeof w === 'object' && Object.keys(w).length > 0; }
+  function projOverall(sysPcts, projCfg) {
+    var names = Object.keys(sysPcts || {});
+    if (!sysWeighted(projCfg)) return mean(names.map(function (n) { return sysPcts[n] == null ? null : sysPcts[n]; }));
+    var sw = 0, s = 0;
+    names.forEach(function (n) {
+      var v = sysPcts[n], w = +projCfg.sysWeights[n] || 0;
+      if (v == null || !(w > 0)) return;
+      sw += w; s += w * v;
+    });
+    return sw ? s / sw : null;
+  }
+  function unweightedSystems(systems, projCfg) {
+    if (!sysWeighted(projCfg)) return [];
+    return (systems || []).filter(function (n) { return !Object.prototype.hasOwnProperty.call(projCfg.sysWeights, n); });
   }
 
   function delta(cur, prev) { return cur == null || prev == null ? null : cur - prev; }
@@ -48,11 +98,11 @@
     return p !== null && q !== null && Math.abs(p - q) < 1e-9 && p < 100;
   }
 
-  function areaPct(prog, area, task) {
+  function areaPct(prog, area, task, cfg) {
     prog = prog || {};
     if (task !== '*') return pctOf(prog[key(area, task)]);
     var pre = area + '|';
-    return mean(Object.keys(prog).filter(function (k) { return k.indexOf(pre) === 0; }).map(function (k) { return pctOf(prog[k]); }));
+    return cellMean(prog, Object.keys(prog).filter(function (k) { return k.indexOf(pre) === 0; }), cfg);
   }
 
   function areaTasksOf(cfg, area) {
@@ -96,15 +146,31 @@
       .sort(function (a, b) { return (+a.no || 0) - (+b.no || 0); });
   }
 
+  function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
+  function cfgFrom(r) {
+    return {
+      areas: r && Array.isArray(r.areas) ? r.areas : [],
+      tasks: r && Array.isArray(r.tasks) && r.tasks.length ? r.tasks : DRTASKS,
+      areaTasks: (r && obj(r.areaTasks)) || {},
+      taskWeights: (r && obj(r.taskWeights)) || {}
+    };
+  }
+  function isCfgRow(r) { return !!r && r.type !== 'plan' && r.type !== 'proj'; }
+  function projCfgFrom(r) { return { sysWeights: (r && obj(r.sysWeights)) || {} }; }
+  function sortIssues(list, today) {
+    return openIssues(list).map(function (i) { return { i: i, age: daysBetween(i.opened, today) }; })
+      .sort(function (a, b) { return (b.age == null ? -1 : b.age) - (a.age == null ? -1 : a.age) || (+a.i.no || 0) - (+b.i.no || 0); });
+  }
+
   /** cells of rep that are stalled against prev */
   function stalledCount(rep, prev) {
     var cur = (rep && rep.prog) || {}, old = (prev && prev.prog) || {};
     return Object.keys(cur).filter(function (k) { return stalled(cur[k], old[k]); }).length;
   }
 
-  function summaryLine(rep, prev, issues) {
+  function summaryLine(rep, prev, issues, cfg) {
     rep = rep || {};
-    var o = overall(rep.prog), po = prev ? overall(prev.prog) : null;
+    var o = overall(rep.prog, cfg), po = prev ? overall(prev.prog, cfg) : null;
     var head = 'ภาพรวม ' + (o === null ? '-' : Math.round(o) + '%');
     var d = o === null || po === null ? null : delta(Math.round(o), Math.round(po));
     if (d !== null) head += ' (' + (d >= 0 ? '+' : '') + d + '%)';
@@ -124,7 +190,7 @@
     var prog = rep.prog || {}, old = (prev && prev.prog) || {}, L = [];
     var areas = (cfg && cfg.areas) || [];
     L.push('Daily report ' + fmtDate(rep.date) + ' — ' + sysName(rep.system));
-    L.push(summaryLine(rep, prev, issues));
+    L.push(summaryLine(rep, prev, issues, cfg));
     if (has(projectName)) L.push('โครงการ: ' + projectName);
     L.push('MANPOWER ช่างไฟ ช ' + (rep.mpM || 0) + ' ญ ' + (rep.mpF || 0) + ' คน' +
       (has(rep.tFrom) || has(rep.tTo) ? ' ' + (rep.tFrom || '') + '-' + (rep.tTo || '') : ''));
@@ -167,7 +233,8 @@
   }
 
   var DRC = {
-    NO_SYSTEM: NO_SYSTEM, has: has, key: key, sysName: sysName, pctOf: pctOf, overall: overall, delta: delta,
+    NO_SYSTEM: NO_SYSTEM, DRTASKS: DRTASKS, cfgFrom: cfgFrom, isCfgRow: isCfgRow, projCfgFrom: projCfgFrom, sortIssues: sortIssues, has: has, key: key, sysName: sysName, pctOf: pctOf, overall: overall, weightOf: weightOf, unweightedTasks: unweightedTasks,
+    projOverall: projOverall, unweightedSystems: unweightedSystems, delta: delta,
     stalled: stalled, stalledCount: stalledCount, areaPct: areaPct, areaTasksOf: areaTasksOf, maskReport: maskReport, fmtV: fmtV, fmtDate: fmtDate,
     daysBetween: daysBetween, openIssues: openIssues, summaryLine: summaryLine, lineText: lineText, docId: docId
   };

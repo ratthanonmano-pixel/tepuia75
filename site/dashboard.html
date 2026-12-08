@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TEPUIA 75 · ภาพรวมโปรเจกต์</title>
+<meta name="theme-color" content="#19120B">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#19120B;--panel:#241A10;--ink:#F2E6D8;--mute:#C0A88E;--line:#3C2C1B;--acc:#E09A4C;--acc2:#C98A3D;--accink:#2B1A0A;--field:#140E09;--ok:#3D9A50;--bad:#E0746A;--na:#8A8F98;--t:44px}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Sarabun,'Noto Sans Thai','Leelawadee UI',Tahoma,system-ui,sans-serif}
+body{height:100vh;padding:clamp(14px,2.4vh,28px) clamp(18px,1.9vw,36px) clamp(10px,2vh,24px);display:flex;flex-direction:column;gap:clamp(10px,1.8vh,20px)}
+header{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;flex:none}
+header h1{font-size:clamp(22px,2.8vh,30px);margin:0;font-weight:800;letter-spacing:.2px}
+header .proj{margin-left:6px;font-size:clamp(22px,2.8vh,30px);color:var(--acc);font-weight:800}
+header .wnote{color:var(--acc);border:1px solid var(--acc2);border-radius:8px;padding:3px 10px;font-size:14px}
+.wwarn{flex:none;margin:0;padding:6px 14px;border-radius:10px;background:#3A2A12;border:1px solid var(--acc2);color:#F5C98A;font-size:clamp(16px,1.9vh,20px);font-weight:700;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+header select{margin-left:auto;font:inherit;font-size:18px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-height:var(--t);min-width:220px;cursor:pointer}
+header select:focus-visible,.pcard:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header .asof{color:var(--mute);font-size:17px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;flex:none}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(12px,1.7vh,18px) 22px;min-width:0}
+.kpi .v{font-size:clamp(40px,5.9vh,64px);font-weight:800;line-height:1;white-space:nowrap}
+.kpi .v small{font-size:.44em;font-weight:700;color:var(--mute);margin-left:4px}
+.kpi .v.none{color:var(--mute)}
+.kpi .v.bad{color:var(--bad)}
+.kpi .l{font-size:19px;color:var(--mute);margin-top:8px}
+.kpi .d{font-size:17px;margin-top:6px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.up{color:#7CC98B}.down{color:var(--bad)}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:18px;flex:1;min-height:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(12px,1.7vh,18px) 22px;position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+.card h2{font-size:21px;margin:0 0 10px;font-weight:700;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card h2 span{font-weight:400;color:var(--mute);font-size:16px;margin-left:8px}
+.host{flex:1;min-height:0;position:relative}
+.host svg{position:absolute;left:0;top:0;display:block}
+.empty{color:var(--mute);font-size:18px;margin:auto 0;padding:10px 0}
+svg text{font-family:Sarabun,'Noto Sans Thai',system-ui,sans-serif}
+.tip{position:fixed;pointer-events:none;background:#0f0a06;border:1px solid var(--line);color:var(--ink);padding:8px 12px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .1s;white-space:nowrap;z-index:9}
+.legend{display:flex;gap:6px 18px;font-size:15px;color:var(--mute);margin-top:6px;flex-wrap:wrap;flex:none}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.issues{list-style:none;margin:0;padding:0;font-size:17px;flex:1;min-height:0;overflow:hidden}
+.issues li{display:flex;gap:12px;align-items:baseline;padding:clamp(5px,.85vh,9px) 0;border-top:1px solid var(--line)}
+.issues li:first-child{border-top:0}
+.issues .txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.issues .age{color:var(--bad);font-weight:700;white-space:nowrap}
+.issues .sys{color:var(--mute);font-size:14px;white-space:nowrap;max-width:30%;overflow:hidden;text-overflow:ellipsis}
+.issues li.ok .txt{color:var(--mute);font-weight:400}
+.pgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));grid-auto-rows:min-content;gap:18px;overflow:auto;align-content:start}
+.pcard{font:inherit;color:var(--ink);text-align:left;display:flex;flex-direction:column;gap:6px;padding:18px 22px;min-height:var(--t);border:1px solid var(--line);border-radius:16px;background:var(--panel);cursor:pointer;touch-action:manipulation}
+.pcard:hover{border-color:var(--acc2)}
+.pcard .pn{font-size:24px;font-weight:800;color:var(--acc)}
+.pcard .pv{font-size:48px;font-weight:800;line-height:1.05}.pcard .pv small{font-size:20px;font-weight:700;margin-left:8px}
+.pcard .pv.none{color:var(--mute);font-size:30px}
+.pcard .pm{font-size:17px;color:var(--mute)}.pcard .pm b{color:var(--ink)}
+footer{color:var(--mute);font-size:14px;display:flex;justify-content:space-between;gap:12px;flex:none}
+#loading{color:var(--mute);font-size:20px}
+.loaderr{position:fixed;left:50%;bottom:clamp(30px,4vh,48px);transform:translateX(-50%);z-index:8;margin:0;padding:10px 18px;border-radius:10px;background:#3A1E1C;color:#F5B8B4;border:1px solid #8A3A34;font-size:18px;font-weight:700}
+/* sign-in gate (same as dr.html) */
+.btn{font:inherit;font-size:15px;min-height:var(--t);min-width:var(--t);border:1px solid var(--line);background:var(--field);color:var(--ink);padding:8px 16px;border-radius:10px;cursor:pointer}
+.btn.pri{background:linear-gradient(180deg,var(--acc2),var(--acc));color:var(--accink);border-color:var(--acc);font-weight:700}
+#gdbgate{position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#2B1A0E,#50331A)}
+#gdbgate .lmcard{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:26px 28px;width:min(380px,90vw);box-shadow:0 10px 40px rgba(0,0,0,.35);text-align:center}
+#gdbgate h3{margin:4px 0 2px}#gdbgate p.sub{margin:0 0 16px;font-size:13px;color:var(--mute)}
+#gdbgate .btn{width:100%}#gdbgbtn{display:flex;justify-content:center;margin-top:8px}
+#gdbgate .err{color:var(--bad);font-size:13px;min-height:16px;margin:8px 0 0}
+.gdbbar{position:fixed;top:0;left:0;right:0;z-index:9997;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 12px;padding:8px 14px;background:#FFF4D6;color:#5B3A00;border-bottom:1px solid #E0A24C;font-size:14px}
+/* not a projector: stack the cards and let the page scroll (mobile only has to work, not fit) */
+@media(max-width:900px){
+  body{height:auto;min-height:100vh}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid{grid-template-columns:1fr;grid-template-rows:none}
+  .host{flex:none;height:260px}
+  .pgrid{grid-template-columns:1fr;overflow:visible}
+  header select{margin-left:0}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>TEPUIA 75 · ภาพรวมโปรเจกต์</h1><span class="proj" id="projname"></span>
+  <span class="wnote" id="wnote" hidden>ถ่วงน้ำหนักตามที่ตั้งไว้</span>
+  <select id="proj" aria-label="เลือกโปรเจกต์"></select>
+  <span class="asof" id="asof"></span>
+</header>
+<p class="wwarn" id="wnote_warn" role="status" hidden></p>
+<p id="loading">กำลังโหลด…</p>
+<p class="loaderr" id="loaderr" role="alert" hidden>โหลดข้อมูลไม่สำเร็จ — ลองรีเฟรช</p>
+<p class="loaderr" id="netbar" role="status" hidden></p>
+<section class="kpis" id="kpis" hidden></section>
+<section class="grid" id="charts" hidden>
+  <div class="card"><h2>ความคืบหน้ารวมตามเวลา<span id="line_sub">% รวมทุกระบบ · รายสัปดาห์</span></h2><div class="host" id="line"></div></div>
+  <div class="card"><h2>ความคืบหน้าแยกตามระบบ<span id="bars_sub">% ล่าสุด</span></h2><div class="host" id="bars"></div></div>
+  <div class="card"><h2>สถานะงานเทสต์<span>แยกตามชนิดเอกสาร</span></h2><div class="host" id="tests"></div>
+    <div class="legend" id="tests_leg"><span><i style="background:#3D9A50"></i>อนุมัติ / อนุมัติมีเงื่อนไข</span><span><i style="background:#E09A4C"></i>ส่งแล้ว / รอผล</span><span><i style="background:#8A8F98"></i>รอส่ง</span><span><i style="background:#E0746A"></i>ไม่อนุมัติ / รอแก้ไข</span></div></div>
+  <div class="card"><h2>ปัญหาค้าง<span id="iss_sub">เรียงตามจำนวนวัน</span></h2><ul class="issues" id="issues"></ul></div>
+</section>
+<section class="pgrid" id="projs" hidden></section>
+<footer><span>ที่มา: Daily Report + แอปฟอร์มงานเทสต์ · อัปเดตอัตโนมัติ</span><span>กดเปลี่ยนโปรเจกต์มุมขวาบน</span></footer>
+<div class="tip" id="tip"></div>
+<script src="config.js"></script>
+<script src="gdb.js"></script>
+<script src="dr-core.js"></script>
+<script src="dash-core.js"></script>
+<script src="dash.js"></script>
+</body>
+</html>

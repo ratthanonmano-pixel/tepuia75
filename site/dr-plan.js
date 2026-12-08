@@ -11,8 +11,9 @@
  *                                      else GDB.files.get (a broken cache entry is dropped and fetched again;
  *                                      IndexedDB steps give up after 3 s, then the network is used)
  *   DRP.cachePut(fileId, blob) / DRP.cacheDel(fileId) / DRP.clearMemory()
- *   DRP.renderProgress(img, plan, rep, prev, task|'*', meta:{project, system, date})
- *                                -> Promise<Blob image/jpeg>  the plan with zones painted by % (DRC.areaPct), % in the
+ *   DRP.renderProgress(img, plan, rep, prev, task|'*', meta:{project, system, date, cfg?})
+ *                                -> Promise<Blob image/jpeg>  the plan with zones painted by % (DRC.areaPct; '*' weighted
+ *                                   by meta.cfg.taskWeights when set), % in the
  *                                   middle of each zone, dashed red edge on zones that did not move, header + legend;
  *                                   long side 2000px, quality 0.85. img must come from loadPlanImage (untainted).
  *   DRP.layout(w, h)             -> {cw, ch, ox, oy, s, pw, ph}  where a w×h plan sits in that image
@@ -20,7 +21,7 @@
  *   DRP.PC / DRP.shownPct(p) / DRP.pctColor(shown)   the zone colour scale: null none, 0 grey, 1–49 orange, 50–99 yellow, 100 green
  *   new DRP.ZoneEditor(el, plan, ctx, onChange(zones))
  *        ctx: {areas(), tasks(), tasksOf(area), saveArea({area, tasks, newTasks}) -> Promise (resolves once the
- *        system's cfg row is written)}. After closing a zone (or แก้โซน) a sheet names its area (an existing one,
+ *        system's cfg row is written), weighted()? (task weights are set: a new task needs one in ตั้งค่า)}. After closing a zone (or แก้โซน) a sheet names its area (an existing one,
  *        or a new name, prefilled Z<n>) and picks the area's tasks; the zone gets its area only after saveArea.
  *        zones [{area, pts:[[x,y],...]}] with x,y fractions 0–1 of the image, 4 decimals.
  *        One finger: tap = add point (draw mode) / select zone; drag = pan, or move a vertex of
@@ -289,7 +290,7 @@
       x.drawImage(img, L.ox, L.oy, L.pw, L.ph);
       var cur = (rep && rep.prog) || {}, old = (prev && prev.prog) || {};
       var zs = (plan.zones || []).filter(function (z) { return z && z.pts && z.pts.length >= 3; }).map(function (z) {
-        var p = DRC.areaPct(cur, z.area, task), q = prev ? DRC.areaPct(old, z.area, task) : null;
+        var p = DRC.areaPct(cur, z.area, task, meta.cfg), q = prev ? DRC.areaPct(old, z.area, task, meta.cfg) : null;
         var pts = z.pts.map(function (pt) { return [L.ox + pt[0] * L.pw, L.oy + pt[1] * L.ph]; });
         return { pts: pts, r: shownPct(p), stalled: p !== null && q !== null && Math.abs(p - q) < 1e-9 && p < 100 };
       });
@@ -467,7 +468,7 @@
       sh.innerHTML = '<p class="ze-title">โซนนี้คือพื้นที่ไหน?</p>' +
         '<div class="ze-row"><div class="areas ze-areas"></div><label class="ze-name"><span>ชื่อใหม่</span><input id="ze_name" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="ชื่อพื้นที่" value="' + esc(cur) + '"></label></div>' +
         '<p class="ze-sub">งานในโซนนี้</p><div class="areas ze-tasks"></div>' +
-        '<p class="ze-err" role="alert"></p>' +
+        '<p class="ze-note"></p><p class="ze-err" role="alert"></p>' +
         '<div class="ze-acts">' + B('ze_sheet_x', 'ยกเลิก') + B('ze_save', 'บันทึกโซน', true) + '</div>';
       sh.hidden = false;
       followKeyboard(true);
@@ -497,6 +498,8 @@
         return '<button type="button" class="btn chipt' + (on ? ' on' : '') + '" data-task="' + esc(t) + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(t) + '</button>';
       }).join('') + (adding ? '<input id="ze_newtask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="ชื่องานใหม่" placeholder="ชื่องาน แล้วกด Enter">' : B('ze_addtask', '+ งานใหม่'));
       if (adding) sh.querySelector('#ze_newtask').value = typed;
+      sh.querySelector('.ze-note').textContent = (sd.extra.length || adding) && ctx.weighted && ctx.weighted()
+        ? 'ระบบนี้ตั้งน้ำหนักงานไว้ — งานใหม่ต้องใส่น้ำหนักในแท็บ “ตั้งค่า” ก่อน จึงจะถูกนับใน %' : '';
       paintSave();
     }
     var NONE_ON = 'เลือกงานอย่างน้อย 1 งาน', NO_PIPE = 'ห้ามใช้เครื่องหมาย |';

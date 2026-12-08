@@ -1,6 +1,7 @@
 /* Daily Report page (dr.html) on the Google backend (GDB, site/gdb.js).
  * One report per projectId + system + date in x_daily ({status:'draft'|'final'});
  * per-system settings in x_drcfg rows {type:'cfg'}; issues in x_issues with `system`.
+ * น้ำหนักระบบ: one x_drcfg row per project {type:'proj', projectId, sysWeights:{system: percent}} (ตั้งค่า tab).
  * แบบ plan: x_drcfg rows {type:'plan', projectId, system, name, fileId, w, h, zones:[{area, pts}]},
  * image in Drive (GDB.files, kind 'plan'); upload helpers + zone editor in dr-plan.js (DRP).
  * Pure logic lives in dr-core.js (DRC).
@@ -11,7 +12,7 @@
 (function () {
   'use strict';
   var DEBOUNCE_MS = 5000;
-  var DRTASKS = ['เดินท่อลงตำแหน่ง', 'เดินท่อ lamp', 'ร้อยสาย', 'ติดตั้งอุปกรณ์'];
+  var DRTASKS = DRC.DRTASKS;
   var QUICK = ['0', '25', '50', '75', '100'];
   var XWAIT = 'ยังโหลดข้อมูลจากระบบไม่เสร็จ — ยังไม่ได้บันทึก รอสักครู่แล้วลองอีกครั้ง';
   var TABS = [['today', 'กรอกวันนี้'], ['plan', 'แบบ plan'], ['over', 'ภาพรวม'], ['cfg', 'ตั้งค่า']];
@@ -31,6 +32,7 @@
     rows: { x_daily: [], x_issues: [], x_drcfg: [] }, loaded: { x_daily: false, x_issues: false, x_drcfg: false },
     form: null, base: null, dirty: false, editSeq: 0, ourRevs: {}, conflict: null,
     saving: null, saveAgain: null, timer: null, activeCell: null,
+    pwDraft: null, pwNote: null,                         // น้ำหนักระบบ: unsaved inputs {pid, w, bad}; its message {pid, t, ok}
     addingSys: false, newSys: '', stale: false, note: { t: '', ok: true }, newIss: { text: '', owner: '' }, issOpen: false, lineOpen: false, cfgDraft: null,
     plan: { open: null, add: null, ren: null, del: null },  // open: plan id in the zone editor; add: chosen file; ren/del: row being renamed / confirmed
     att: null, phDel: null,                              // photo being attached ({file, pdf, pages, page, busy, key, running}); photo asking to be deleted
@@ -47,7 +49,11 @@
   function ready() { return COLS.every(function (c) { return S.loaded[c]; }); }
   function mine(col) { return S.rows[col].filter(function (r) { return r.projectId === S.pid; }); }
   function ofSys(col, sys) { return mine(col).filter(function (r) { return sysName(r.system) === sys; }); }
-  function cfgRows() { return mine('x_drcfg').filter(function (r) { return r.type !== 'plan'; }); }
+  function cfgRows() { return mine('x_drcfg').filter(DRC.isCfgRow); }
+  /** the project's one น้ำหนักระบบ row (x_drcfg {type:'proj'}) or null */
+  function projRow(pid) { return S.rows.x_drcfg.filter(function (r) { return r.type === 'proj' && r.projectId === pid; })[0] || null; }
+  /** the project's settings as DRC.projOverall takes them: {sysWeights} ({} when there is no row) */
+  function projCfgOf(pid) { return DRC.projCfgFrom(projRow(pid)); }
   function planRows(sys) {
     return ofSys('x_drcfg', sys).filter(function (r) { return r.type === 'plan'; })
       .sort(function (a, b) { return thSort(a.name || '', b.name || ''); });
@@ -62,13 +68,7 @@
   function cfgRow(sys) { return cfgRows().filter(function (r) { return sysName(r.system) === sys; })[0] || null; }
   function cfgOf(sys) { return cfgFrom(cfgRow(sys)); }
   /** a settings row (or null) as every caller sees it: missing fields filled with their defaults */
-  function cfgFrom(r) {
-    return {
-      areas: r && Array.isArray(r.areas) ? r.areas : [],
-      tasks: r && Array.isArray(r.tasks) && r.tasks.length ? r.tasks : DRTASKS,
-      areaTasks: r && r.areaTasks && typeof r.areaTasks === 'object' && !Array.isArray(r.areaTasks) ? r.areaTasks : {}
-    };
-  }
+  var cfgFrom = DRC.cfgFrom;
   /** a report as every calculation sees it: only the cells of tasks its area has (DRC.maskReport) */
   function masked(r, sys) { return DRC.maskReport(r, cfgOf(sys || S.sys)); }
   function newest(a, b) { return String(b.date).localeCompare(String(a.date)) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); }
@@ -218,6 +218,16 @@
     if (c === 'OFFLINE') msg('ออฟไลน์ — ยังไม่ได้บันทึก (ค่าที่กรอกยังอยู่ในเครื่อง จะลองใหม่อัตโนมัติ)');
     else if (c === 'AUTH') msg('การเข้าสู่ระบบหมดอายุ — เข้าสู่ระบบอีกครั้งแล้วจะบันทึกต่อ');
     else msg('บันทึกไม่สำเร็จ: ' + ((e && e.message) || ''));
+  }
+  var leaving = false;
+  /** Leave the page (the Dashboard link): pending edits are saved first; if that fails, stay and say so. */
+  async function leaveTo(href) {
+    if (S.dirty || S.saving) {
+      await flush();
+      if (S.dirty || S.saving) { msg('บันทึกไม่สำเร็จ — ยังไม่ออกจากหน้า'); return; }
+    }
+    leaving = true;
+    location.href = href;
   }
   /** Save pending edits before leaving the open report. */
   async function flush() {
@@ -383,7 +393,7 @@
     return '<div class="dr-cols"><div class="dr-main"><section class="card"><div class="frow frow-date">' + I('date', 'วันที่', 'date') +
       '</div><div class="stline"><span id="dr_status"></span><span>ระบบ <b>' + esc(S.sys) + '</b>' + (prev ? ' · เทียบกับรายงาน ' + esc(DRC.fmtDate(prev.date)) : ' · ยังไม่มีรายงานก่อนหน้า') + '</span></div>' +
       '<div id="dr_conflict"></div></section>' +
-      '<h3>ความคืบหน้า <span id="dr_stall"></span>' + reorderBtnHtml(c.areas.length) + '</h3>' + grid +
+      '<h3>ความคืบหน้า <span id="dr_stall"></span>' + reorderBtnHtml(c.areas.length) + '</h3>' + wWarnHtml(c, 'dr_wwarn') + grid +
       '</div><aside class="dr-side"><section class="card"><div class="frow frow-lab">' +
       I('mpM', 'ช่างชาย ช (คน)', 'number', ' inputmode="numeric" min="0"') + I('mpF', 'ช่างหญิง ญ (คน)', 'number', ' inputmode="numeric" min="0"') +
       I('tFrom', 'เวลาเริ่ม', 'time') + I('tTo', 'เวลาเลิก', 'time') + '</div></section>' +
@@ -397,15 +407,73 @@
       '<button type="button" class="btn" id="dr_copy">คัดลอกข้อความ</button><button type="button" class="btn" id="dr_save">บันทึกรายงาน</button>' +
       '<span id="dr_share_slot"><button type="button" class="btn line" id="dr_line">ส่ง LINE</button></span></div>';
   }
+  function cfgLines(s) { return String(s || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
+  function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
+  /** the saved weights as the inputs hold them: {task: '20'} */
+  function wDraft(c) { var w = {}; Object.keys(c.taskWeights).forEach(function (t) { w[t] = String(c.taskWeights[t]); }); return w; }
+  /** น้ำหนักงาน of the tasks listed in the draft: {w: {task: n} (filled ones only), sum, any, bad (not an integer
+   *  0–100, or a number field the browser could not read: d.bad[task]), missing: listed tasks left empty} */
+  function wCheck(d) { return wCheckOf(uniq(cfgLines(d.tasks)), d.w, d.bad); }
+  /** the same check for any list of names (tasks, or the systems of the project) */
+  function wCheckOf(names, w, bad) {
+    var d = { w: w || {}, bad: bad }, r = { w: {}, sum: 0, any: false, bad: false, missing: [] };
+    names.forEach(function (t) {
+      var v = String(d.w[t] == null ? '' : d.w[t]).trim();
+      if (d.bad && d.bad[t]) { r.any = true; r.bad = true; return; }
+      if (!v) { r.missing.push(t); return; }
+      r.any = true;
+      if (!/^\d+$/.test(v) || +v > 100) { r.bad = true; return; }
+      r.w[t] = +v; r.sum += +v;
+    });
+    if (!r.any) r.missing = [];                          // all empty: every task counts the same
+    return r;
+  }
+  function quoted(list) { return list.map(function (t) { return '“' + t + '”'; }).join(', '); }
+  /** the saved settings have weights but not for every task (e.g. one added on the zone sheet): it counts 0 */
+  function wWarnHtml(c, id) {
+    var u = DRC.unweightedTasks(c);
+    return u.length ? '<p class="warn" id="' + id + '">งาน ' + esc(quoted(u)) + ' ยังไม่มีน้ำหนัก — ไม่ถูกนับใน %</p>' : '';
+  }
+  function wSumHtml(d) {
+    var k = wCheck(d), ok = !k.bad && !k.missing.length && (!k.any || k.sum === 100);
+    return '<span id="cf_wsum" class="chip ' + (ok ? 'cok' : 'cbad') + '">รวม ' + k.sum + '%</span>';
+  }
+  function wHtml(d) {
+    var tasks = uniq(cfgLines(d.tasks)), w = d.w || {};
+    return '<div class="wthead"><b>น้ำหนักงาน (%)</b>' + wSumHtml(d) + '<span class="hint">ต้องรวม 100% · เว้นว่างทั้งหมด = ทุกงานนับเท่ากัน · 0 = ไม่นับ</span></div>' +
+      '<div class="wts">' + tasks.map(function (t) {
+        return '<label class="f"><span>' + esc(t) + '</span><input type="number" inputmode="numeric" min="0" max="100" step="1" data-f="cfw:' + esc(t) + '" value="' + esc(w[t] == null ? '' : w[t]) + '" aria-label="น้ำหนัก ' + esc(t) + ' (%)"></label>';
+      }).join('') + '</div>';
+  }
   function cfgHtml() {
     var c = cfgOf(S.sys), left = renLeft(S.sys);
-    var d = S.cfgDraft || { sys: left ? left.to : S.sys, areas: c.areas.join('\n'), tasks: c.tasks.join('\n') };
+    var d = S.cfgDraft || { sys: left ? left.to : S.sys, areas: c.areas.join('\n'), tasks: c.tasks.join('\n'), w: wDraft(c) };
     return '<section class="card"><p class="hint">ตั้งค่าของระบบ <b>' + esc(S.sys) + '</b> (แต่ละระบบมีรายชื่อพื้นที่และงานของตัวเอง)</p>' +
       (left ? '<p class="warn" id="cf_resume">การเปลี่ยนชื่อเป็น “' + esc(left.to) + '” ยังไม่เสร็จ — กด “บันทึกการตั้งค่า” เพื่อทำต่อ</p>' : '') +
       '<label class="f"><span>ชื่อระบบ</span><input id="cf_sys" data-f="cf:sys" value="' + esc(d.sys) + '"></label><div class="cfg" style="margin-top:10px">' +
       '<label class="f"><span>พื้นที่ (บรรทัดละ 1)</span><textarea id="cf_areas" data-f="cf:areas" rows="10">' + esc(d.areas) + '</textarea></label>' +
       '<label class="f"><span>งาน (บรรทัดละ 1)</span><textarea id="cf_tasks" data-f="cf:tasks" rows="10">' + esc(d.tasks) + '</textarea></label></div>' +
-      '<div class="actions"><button type="button" class="btn pri" id="cf_save">บันทึกการตั้งค่า</button><span id="cf_msg" role="status"></span></div></section>';
+      wWarnHtml(c, 'cf_wwarn') + '<div id="cf_wts">' + wHtml(d) + '</div>' +
+      '<div class="actions"><button type="button" class="btn pri" id="cf_save">บันทึกการตั้งค่า</button><span id="cf_msg" role="status"></span></div></section>' +
+      pwCardHtml();
+  }
+  /* น้ำหนักระบบในโปรเจกต์: one weight per system of the project, used for the project's % on the dashboard */
+  function pwSaved() { var w = {}, sw = projCfgOf(S.pid).sysWeights; Object.keys(sw).forEach(function (k) { w[k] = String(sw[k]); }); return w; }
+  function pwDraft() { return S.pwDraft && S.pwDraft.pid === S.pid ? S.pwDraft : { pid: S.pid, w: pwSaved(), bad: {} }; }
+  function pwSumHtml(d) {
+    var k = wCheckOf(systems(), d.w, d.bad), ok = !k.bad && !k.missing.length && (!k.any || k.sum === 100);
+    return '<span id="pw_sum" class="chip ' + (ok ? 'cok' : 'cbad') + '">รวม ' + k.sum + '%</span>';
+  }
+  function pwCardHtml() {
+    var d = pwDraft(), u = DRC.unweightedSystems(systems(), projCfgOf(S.pid)), n = S.pwNote && S.pwNote.pid === S.pid ? S.pwNote : null;
+    return '<section class="card" id="pw_wts"><div class="wthead"><b>น้ำหนักระบบในโปรเจกต์ (%)</b>' + pwSumHtml(d) +
+      '<span class="hint">ใช้กับ % รวมโปรเจกต์ · ต้องรวม 100% · เว้นว่างทั้งหมด = ทุกระบบนับเท่ากัน · 0 = ไม่นับ</span></div>' +
+      (u.length ? '<p class="warn" id="pw_warn">ระบบ ' + esc(quoted(u)) + ' ยังไม่มีน้ำหนัก — ไม่ถูกนับใน % รวมโปรเจกต์</p>' : '') +
+      '<div class="wts">' + systems().map(function (y) {
+        return '<label class="f"><span>' + esc(y) + '</span><input type="number" inputmode="numeric" min="0" max="100" step="1" data-f="pw:' + esc(y) + '" value="' + esc(d.w[y] == null ? '' : d.w[y]) + '" aria-label="น้ำหนัก ' + esc(y) + ' (%)"></label>';
+      }).join('') + '</div>' +
+      '<div class="actions"><button type="button" class="btn pri" id="pw_save">บันทึกน้ำหนักระบบ</button><span id="pw_msg" role="status"' +
+      (n ? ' style="color:var(' + (n.ok ? '--ok' : '--bad') + ')">' + esc(n.t) : '>') + '</span></div></section>';
   }
   function planListHtml() {
     var P = S.plan, a = P.add, list = planRows(S.sys);
@@ -444,7 +512,8 @@
       areas: function () { return cfgOf(sys).areas; },
       tasks: function () { return cfgOf(sys).tasks; },
       tasksOf: function (a) { return DRC.areaTasksOf(cfgOf(sys), a); },
-      saveArea: function (o) { return saveArea(sys, o); }
+      saveArea: function (o) { return saveArea(sys, o); },
+      weighted: function () { return Object.keys(cfgOf(sys).taskWeights).length > 0; }
     }, function (z) { saveZones(p.id, z); });
   }
   function closeEditor() { if (ed) { ed.destroy(); ed = null; edFor = null; DRP.clearMemory(); } }   // decoded plans: iPad memory
@@ -536,14 +605,25 @@
       upsertLocal('x_drcfg', Object.assign({ id: id }, body));
     }
     S.addingSys = false; S.newSys = '';
+    var sw = projCfgOf(S.pid).sysWeights, unweighted = Object.keys(sw).length > 0 && !Object.prototype.hasOwnProperty.call(sw, name);
     await switchTo(function () { S.sys = name; lsSet('dr-sys:' + S.pid, name); S.cfgDraft = null; resetPlan(); openReport(today()); });
+    if (unweighted) msg('ระบบใหม่ยังไม่มีน้ำหนัก — ตั้งในแท็บ ตั้งค่า');   // น้ำหนักระบบ are set: it is not counted in the project %
   }
+  /** the ตั้งค่า tab as shown (no edits yet): its fields and the saved weights */
+  function cfgDraftNow() { return { sys: $('#cf_sys').value, areas: $('#cf_areas').value, tasks: $('#cf_tasks').value, w: wDraft(cfgOf(S.sys)) }; }
   /** An unfinished rename of a system (rows moved one by one; see saveCfg): {from, to} | null. */
   function renLeft(sys) { var r = lsGet('dr-ren:' + S.pid); return r && r.from === sys ? r : null; }
   async function saveCfg(btn) {
     if (!ready()) { msg(XWAIT); return; }
-    var lines = function (s) { return String(s || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
-    var d = S.cfgDraft || { sys: $('#cf_sys').value, areas: $('#cf_areas').value, tasks: $('#cf_tasks').value };
+    var lines = cfgLines;
+    var d = S.cfgDraft || cfgDraftNow();
+    document.querySelectorAll('[data-f^="cfw:"]').forEach(function (i) {   // a field the browser could not read (e.g. "1e")
+      if (i.validity && i.validity.badInput) { d.bad = d.bad || {}; d.bad[i.dataset.f.slice(4)] = true; }
+    });
+    var wk = wCheck(d);
+    if (wk.bad) { msg('น้ำหนักงานต้องเป็นจำนวนเต็ม 0–100'); return; }
+    if (wk.missing.length) { msg('ใส่น้ำหนักงาน ' + quoted(wk.missing) + ' (0 = ไม่นับ)'); return; }
+    if (wk.any && wk.sum !== 100) { msg('น้ำหนักงานต้องรวมได้ 100% (ตอนนี้ ' + wk.sum + '%)'); return; }
     var name = sysName(d.sys), old = S.sys, left = renLeft(old), target = name !== old ? cfgRow(name) : null;
     // The target of this system's own unfinished rename already shows up (its moved reports): finish it.
     var resume = !!left && left.to === name && !target;
@@ -553,6 +633,8 @@
     if (name !== old && systems().indexOf(name) >= 0 && !resume && !merge) { msg('มีระบบชื่อ “' + name + '” อยู่แล้ว'); return; }
     var body = { type: 'cfg', projectId: S.pid, system: name, areas: lines(d.areas), tasks: lines(d.tasks) };
     var oldRow = cfgRow(old);
+    // weights of the tasks still listed only: a renamed / removed task drops its weight
+    if (wk.any || (oldRow && oldRow.taskWeights)) body.taskWeights = wk.w;
     if (oldRow && oldRow.areaTasks) {                    // per-area tasks follow the areas that are kept (and a rename)
       var at = cfgOf(old).areaTasks, was = cfgOf(old).tasks;
       // a task added here is added system-wide: it joins every area's own list; a removed task leaves them
@@ -570,7 +652,7 @@
     try {
       await flush();
       if (name !== old) {
-        // Rename: the system's reports, issues and plans follow — one at a time, the settings row LAST,
+        // Rename: the system's reports, issues, plans and น้ำหนักระบบ follow — one at a time, the settings row LAST,
         // so a failure part-way leaves the old system (with its settings) to finish from by saving again.
         lsSet('dr-ren:' + S.pid, { from: old, to: name });
         var moves = [];
@@ -583,6 +665,7 @@
           moves[i][1].system = name; done++;
         }
       }
+      if (name !== old) await moveSysWeight(old, name);   // before the settings row: a retry finds it moved (no-op)
       if (!merge) await writeCfg(old, body);
       if (name !== old) {
         lsSet('dr-ren:' + S.pid, null);
@@ -609,6 +692,56 @@
     else await DB.collection('x_drcfg').doc(id).set(body);
     upsertLocal('x_drcfg', Object.assign({}, row || { id: id }, body));
   }
+  function pwMsg(t, ok) {
+    S.pwNote = { pid: S.pid, t: t, ok: !!ok };
+    var el = $('#pw_msg'); if (el) { el.textContent = t; el.style.color = ok ? 'var(--ok)' : 'var(--bad)'; }
+  }
+  /** Write the project's น้ำหนักระบบ row: its one row (found locally, else by its stable id) is read fresh from the
+   *  server and merged into, never a second row. fn(sysWeights of the fresh row) -> the new sysWeights, or null: no write. */
+  async function writeProj(pid, fn) {
+    var row = projRow(pid), id = row ? row.id : DRC.docId('pw', pid);
+    var g = await DB.collection('x_drcfg').doc(id).get(), fresh = g.exists ? Object.assign({ id: id }, g.data()) : null;
+    var cur = fresh && fresh.sysWeights && typeof fresh.sysWeights === 'object' && !Array.isArray(fresh.sysWeights) ? fresh.sysWeights : {};
+    var sw = fn(Object.assign({}, cur), !!fresh);
+    if (!sw) return;
+    if (fresh) await DB.collection('x_drcfg').doc(id).update({ sysWeights: sw });
+    else await DB.collection('x_drcfg').doc(id).set({ type: 'proj', projectId: pid, sysWeights: sw });
+    upsertLocal('x_drcfg', Object.assign(fresh || { id: id, type: 'proj', projectId: pid }, { sysWeights: sw }));
+  }
+  /** บันทึกน้ำหนักระบบ: the weights of the systems listed (integers 0–100, total 100, or all empty: {}) */
+  async function saveProjWeights(btn) {
+    if (!ready()) { pwMsg(XWAIT); return; }
+    var d = pwDraft(), pid = S.pid;
+    document.querySelectorAll('[data-f^="pw:"]').forEach(function (i) {
+      if (i.validity && i.validity.badInput) d.bad[i.dataset.f.slice(3)] = true;
+    });
+    var k = wCheckOf(systems(), d.w, d.bad);
+    if (k.bad) { pwMsg('น้ำหนักระบบต้องเป็นจำนวนเต็ม 0–100'); return; }
+    if (k.missing.length) { pwMsg('ใส่น้ำหนักระบบ ' + quoted(k.missing) + ' (0 = ไม่นับ)'); return; }
+    if (k.any && k.sum !== 100) { pwMsg('น้ำหนักระบบต้องรวมได้ 100% (ตอนนี้ ' + k.sum + '%)'); return; }
+    btn.disabled = true;
+    try {
+      await writeProj(pid, function (cur, exists) { return exists || k.any ? k.w : null; });
+      if (S.pwDraft === d || (S.pwDraft && S.pwDraft.pid === pid)) S.pwDraft = null;
+      render();
+      pwMsg('บันทึกน้ำหนักระบบแล้ว ✓', true);
+    } catch (e) { pwMsg('บันทึกไม่สำเร็จ: ' + ((e && e.message) || '')); }
+    finally { var b = $('#pw_save'); if (b) b.disabled = false; }
+  }
+  /** a renamed system takes its น้ำหนักระบบ along; renamed into a system that has a weight too (a merge), the two
+   *  are added up, so the total stays the same */
+  function moveWeight(w, from, to) {
+    if (!Object.prototype.hasOwnProperty.call(w, from)) return false;
+    var a = String(w[from] == null ? '' : w[from]).trim(), b = String(w[to] == null ? '' : w[to]).trim();
+    if (a !== '') w[to] = b === '' ? w[from] : (+b || 0) + (+a || 0);
+    delete w[from];
+    return true;
+  }
+  async function moveSysWeight(from, to) {
+    var dr = S.pwDraft && S.pwDraft.pid === S.pid ? S.pwDraft : null;
+    if (dr && moveWeight(dr.w, from, to)) { dr.w[to] = dr.w[to] == null ? dr.w[to] : String(dr.w[to]); delete dr.bad[from]; }
+    await writeProj(S.pid, function (cur, exists) { return exists && moveWeight(cur, from, to) ? cur : null; });
+  }
   /** The zone sheet (แบบ plan): add the area and new tasks to the system's settings and set the area's tasks
    *  (o.tasks; all of them -> no areaTasks key). The settings row is read fresh from the server first and
    *  merged into (another device may have added areas since the last poll). A task new to the system joins
@@ -629,6 +762,19 @@
     var own = tasks.filter(function (t) { return (o.tasks || []).indexOf(t) >= 0; });
     if (own.length === tasks.length) delete at[area]; else at[area] = own;
     await writeCfg(sys, { type: 'cfg', projectId: S.pid, system: sys, areas: areas, tasks: tasks, areaTasks: at });
+    if (sys === S.sys) rebaseDraftAdd(c.areas.indexOf(area) < 0 ? [area] : [], tasks.slice(c.tasks.length));
+  }
+  /** an unsaved ตั้งค่า draft of the system takes what the zone sheet just added (its area, its new tasks) at the end,
+   *  so saving the draft later does not drop them */
+  function rebaseDraftAdd(newAreas, newTasks) {
+    var d = S.cfgDraft; if (!d) return;
+    var add = function (txt, items) {
+      var mine = String(txt || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+      items.forEach(function (x) { if (mine.indexOf(x) < 0) mine.push(x); });
+      return mine.join('\n');
+    };
+    d.areas = add(d.areas, newAreas);
+    d.tasks = add(d.tasks, newTasks);
   }
   /** จัดลำดับพื้นที่ → เสร็จ: save the arranged order as cfg.areas only. The settings row is read fresh first
    *  (like saveArea) and areas added there meanwhile are kept, after the arranged ones. Nothing is written when the
@@ -958,7 +1104,7 @@
   /** chart points: every saved (final) report, and the newest report even while it is a draft */
   function chartPoints(reps, c) {
     return reps.filter(function (r, i) { return i === 0 || isFinal(r); }).slice().reverse()
-      .map(function (r) { return { date: r.date, pct: DRC.overall(DRC.maskReport(r, c).prog), draft: !isFinal(r) }; })
+      .map(function (r) { return { date: r.date, pct: DRC.overall(DRC.maskReport(r, c).prog, c), draft: !isFinal(r) }; })
       .filter(function (p) { return p.pct !== null && /^\d{4}-\d\d-\d\d$/.test(p.date); });
   }
   function chartSvg(pts) {
@@ -996,8 +1142,7 @@
       '<button type="button" class="chipb' + (S.ovAll || !S.sys ? ' on' : '') + '" data-ov="all">ทุกระบบ</button></div>';
   }
   function issuesHtml() {
-    var t = today(), list = DRC.openIssues(mine('x_issues')).map(function (i) { return { i: i, age: DRC.daysBetween(i.opened, t) }; })
-      .sort(function (a, b) { return (b.age == null ? -1 : b.age) - (a.age == null ? -1 : a.age) || (+a.i.no || 0) - (+b.i.no || 0); });
+    var list = DRC.sortIssues(mine('x_issues'), today());
     if (!list.length) return '<p class="hint">ไม่มีปัญหาค้าง</p>';
     return '<div class="gridwrap"><table class="iss" id="ov_issues"><tr><th>ระบบ</th><th style="width:6%">#</th><th>ปัญหา</th><th style="width:18%">ผู้รับผิดชอบ</th><th style="width:12%">เปิดเมื่อ</th><th style="width:10%">ค้าง (วัน)</th></tr>' +
       list.map(function (x) {
@@ -1023,7 +1168,7 @@
   function sysOverHtml() {
     var reps = reports(S.sys), c = cfgOf(S.sys), last = DRC.maskReport(reps[0] || null, c), prev = DRC.maskReport(reps[1] || null, c), plan = planRows(S.sys)[0] || null;
     if (!last) return '<section class="card"><p class="hint">ระบบ <b>' + esc(S.sys) + '</b> ยังไม่มีรายงาน — เริ่มที่แท็บ “กรอกวันนี้”</p></section><h3>ปัญหาค้าง (ทุกระบบ)</h3>' + issuesHtml();
-    var o = DRC.overall(last.prog), po = prev ? DRC.overall(prev.prog) : null, dt = deltaTxt(o, po), lp = last.prog || {};
+    var o = DRC.overall(last.prog, c), po = prev ? DRC.overall(prev.prog, c) : null, dt = deltaTxt(o, po), lp = last.prog || {};
     var head = '<section class="card ovhead"><span>ล่าสุด <b>' + esc(DRC.fmtDate(last.date)) + '</b> ' + (isFinal(last) ? '<span class="chip cok">บันทึกแล้ว</span>' : '<span class="chip cwait">ร่าง</span>') + '</span>' +
       '<span class="ovbig">' + pctTxt(o) + '</span>' + (dt ? '<span class="hint">' + dt + ' จากรายงาน ' + esc(DRC.fmtDate(prev.date)) + '</span>' : '') +
       (DRC.stalledCount(last, prev) ? '<span class="chip cwait">ไม่ขยับ ' + DRC.stalledCount(last, prev) + ' รายการ</span>' : '') + '</section>';
@@ -1040,7 +1185,7 @@
         }).join('') + '</table></div>' + legendHtml()
       : '<p class="hint">ยังไม่มีรายชื่อพื้นที่ — ตั้งค่าในแท็บ “ตั้งค่า”</p>';
     var hist = '<ul class="ovhist" id="ov_hist">' + reps.slice(0, 90).map(function (r) {
-      return '<li><button type="button" class="btn" data-ovopen="' + esc(r.date) + '"><b>' + esc(DRC.fmtDate(r.date)) + '</b><span>' + (isFinal(r) ? 'บันทึกแล้ว' : 'ร่าง') + '</span><span>ภาพรวม ' + pctTxt(DRC.overall(DRC.maskReport(r, c).prog)) + '</span>' +
+      return '<li><button type="button" class="btn" data-ovopen="' + esc(r.date) + '"><b>' + esc(DRC.fmtDate(r.date)) + '</b><span>' + (isFinal(r) ? 'บันทึกแล้ว' : 'ร่าง') + '</span><span>ภาพรวม ' + pctTxt(DRC.overall(DRC.maskReport(r, c).prog, c)) + '</span>' +
         ((r.photos || []).length ? '<span>รูป ' + r.photos.length + '</span>' : '') + '</button></li>';
     }).join('') + '</ul>';
     return head + '<h3>แบบ plan ระบายสีล่าสุด' + (plan ? ' <span class="hint">' + esc(plan.name || '') + ' · ภาพรวม</span>' : '') + '</h3>' + img +
@@ -1054,8 +1199,8 @@
     var list = systems();
     if (!list.length) return '<p class="empty">ยังไม่มีระบบในโปรเจกต์นี้ — กด “+ เพิ่มระบบ” ด้านบน</p>';
     return '<div class="ovcards" id="ov_cards">' + list.map(function (s) {
-      var reps = reports(s), c = cfgOf(s), last = DRC.maskReport(reps[0] || null, c), prev = DRC.maskReport(reps[1] || null, c), o = last ? DRC.overall(last.prog) : null;
-      var po = prev ? DRC.overall(prev.prog) : null, dt = deltaTxt(o, po), st = last ? DRC.stalledCount(last, prev) : 0;
+      var reps = reports(s), c = cfgOf(s), last = DRC.maskReport(reps[0] || null, c), prev = DRC.maskReport(reps[1] || null, c), o = last ? DRC.overall(last.prog, c) : null;
+      var po = prev ? DRC.overall(prev.prog, c) : null, dt = deltaTxt(o, po), st = last ? DRC.stalledCount(last, prev) : 0;
       var iss = DRC.openIssues(ofSys('x_issues', s)).length;
       return '<button type="button" class="ovcard" data-ovsys="' + esc(s) + '" data-pct="' + (o === null ? '' : Math.round(o)) + '" data-delta="' + esc(dt) + '" data-stalled="' + st + '" data-issues="' + iss + '">' +
         '<span class="ovname">' + esc(s) + '</span><span class="ovbig">' + pctTxt(o) + (dt ? ' <small>(' + dt + ')</small>' : '') + '</span>' +
@@ -1072,7 +1217,7 @@
     var w = {
       plan: { name: plan.name || '', fileId: plan.fileId, w: plan.w, h: plan.h, zones: clone(plan.zones || []) },
       rep: { system: S.sys, date: last.date, prog: clone(last.prog || {}) }, prev: reps[1] ? { prog: clone(reps[1].prog || {}) } : null,
-      meta: { project: pr ? pr.name || '' : '', system: S.sys, date: last.date }
+      meta: { project: pr ? pr.name || '' : '', system: S.sys, date: last.date, cfg: { taskWeights: clone(c.taskWeights) } }
     };
     w.sig = JSON.stringify([w.plan, w.rep, w.prev, w.meta]);
     return w;
@@ -1127,7 +1272,7 @@
     var pr = project(), prev = masked(prevReport());
     var inp = {
       rep: clone(masked(currentReport())), prev: prev ? { prog: clone(prev.prog || {}) } : null, task: SH.task,
-      meta: { project: pr ? pr.name || '' : '', system: S.sys, date: S.form.date },
+      meta: { project: pr ? pr.name || '' : '', system: S.sys, date: S.form.date, cfg: { taskWeights: clone(cfgOf(S.sys).taskWeights) } },
       plan: { name: p.name || '', fileId: p.fileId, w: p.w, h: p.h, zones: clone(p.zones || []) }
     };
     inp.sig = JSON.stringify([inp.plan, inp.task, inp.rep.prog, inp.prev && inp.prev.prog, inp.meta]);
@@ -1379,9 +1524,23 @@
     var t = e.target, f = t && t.dataset && t.dataset.f;
     if (!f) return;
     if (f === 'newsys') { S.newSys = t.value; return; }
-    if (f.indexOf('cf:') === 0) {
-      if (!S.cfgDraft) S.cfgDraft = { sys: $('#cf_sys').value, areas: $('#cf_areas').value, tasks: $('#cf_tasks').value };
-      S.cfgDraft[f.slice(3)] = t.value; return;
+    if (f.indexOf('cf:') === 0 || f.indexOf('cfw:') === 0) {
+      if (!S.cfgDraft) S.cfgDraft = cfgDraftNow();
+      if (f.indexOf('cfw:') === 0) {
+        var wt = f.slice(4), D = S.cfgDraft;
+        D.w[wt] = t.value; D.bad = D.bad || {};
+        if (t.validity && t.validity.badInput) D.bad[wt] = true; else delete D.bad[wt];
+        var ws = $('#cf_wsum'); if (ws) ws.outerHTML = wSumHtml(D); return;
+      }
+      S.cfgDraft[f.slice(3)] = t.value;
+      if (f === 'cf:tasks') { var wb = $('#cf_wts'); if (wb) { S.cfgDraft.bad = {}; wb.innerHTML = wHtml(S.cfgDraft); } }   // one weight per listed task (fresh fields)
+      return;
+    }
+    if (f.indexOf('pw:') === 0) {
+      var py = f.slice(3), P = S.pwDraft = pwDraft();
+      P.w[py] = t.value;
+      if (t.validity && t.validity.badInput) P.bad[py] = true; else delete P.bad[py];
+      var ps = $('#pw_sum'); if (ps) ps.outerHTML = pwSumHtml(P); return;
     }
     if (f.indexOf('is:') === 0) { S.newIss[f.slice(3)] = t.value; return; }
     if (f === 'pl:name') { if (S.plan.add) S.plan.add.name = t.value; return; }
@@ -1515,6 +1674,7 @@
     if (d.isclose) { patchIssue(d.isclose, { status: 'closed', closedAt: (S.form && S.form.date) || today() }); return; }
     if (d.isreopen) { patchIssue(d.isreopen, { status: 'open', closedAt: '' }); return; }
     if (b.id === 'cf_save') { saveCfg(b); return; }
+    if (b.id === 'pw_save') { saveProjWeights(b); return; }
     if (b.id === 'pl_add') { $('#pl_file').click(); return; }
     if (b.id === 'pl_add_x') { resetPlan(); render(); return; }
     if (b.id === 'pl_up') { uploadPlan(); return; }
@@ -1597,6 +1757,15 @@
       return;
     }
     DB = GDB.db();
+    $('#dashlink').hidden = false;                      // the meeting dashboard (gdb mode only, like this page)
+    $('#dashlink').addEventListener('click', function (e) {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   // new tab / window: this page stays open
+      e.preventDefault(); leaveTo(this.getAttribute('href'));
+    });
+    window.addEventListener('beforeunload', function (e) {   // unsaved edits (autosave waits DEBOUNCE_MS): ask first
+      if (leaving || !(S.dirty || S.saving)) return;
+      e.preventDefault(); e.returnValue = ''; return '';
+    });
     gate(true);
     GDB.onAuth(function (ev) {
       if (ev === 'ok') { signedIn(); return; }
