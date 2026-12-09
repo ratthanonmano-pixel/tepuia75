@@ -10,6 +10,7 @@
  *                                then the newest updatedAt) — what the Daily Report shows now;
  *                                a past date (past true): its latest FINAL report dated <= dateISO, else its latest draft
  *                                (as dr.js's chart, which drops drafts that were never saved as reports)
+ *   reportAt(reports, sys, dateISO, past)  the report sysPctAt reads (same pick rule), or null
  *   projectPctAt(P, dateISO, past)  the project's % on a date: DRC.projOverall of every system's sysPctAt, where (Ruling 7)
  *                                a configured system with no number by dateISO (no report, or blank cells only — Ruling 9)
  *                                counts 0% (planned scope not started yet)
@@ -191,7 +192,7 @@
   }
 
   var DASH = {
-    bundle: bundle, sysPctAt: sysPctAt, projectPctAt: projectPctAt, delta7: delta7, weeklySeries: weeklySeries,
+    bundle: bundle, reportAt: reportAt, sysPctAt: sysPctAt, projectPctAt: projectPctAt, delta7: delta7, weeklySeries: weeklySeries,
     latestDate: latestDate, manpower: manpower, docStatus: docStatus, openIssues: openIssues, summary: summary, kindName: kindName
   };
   if (typeof module === 'object' && module.exports) module.exports = DASH;

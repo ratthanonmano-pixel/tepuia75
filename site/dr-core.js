@@ -13,6 +13,8 @@
  *   areaPct(prog, area, task|'*', cfg?)   one cell, or the (weighted, as overall) mean of all cells of the area
  *   summaryLine(rep, prev, issues, cfg?)  "ภาพรวม 68% (+6%) · ช่าง ช6 ญ2 10:00-17:00" [+ "\n⚠️ …"]
  *   lineText(rep, prev, issues, cfg, projectName)   the LINE message of one system's report (masks rep/prev itself)
+ *   taskPct(prog, task, cfg)  one task's % over the cfg.areas whose areaTasksOf has it: the unweighted mean of the non-null pctOf of the cells
+ *                           area|task (weights ignored); null with none
  *   areaTasksOf(cfg, area)  the tasks of one area: cfg.areaTasks[area] (in cfg.tasks order, unknown tasks dropped),
  *                           or every cfg.tasks when the area has no list
  *   maskReport(rep, cfg)    shallow copy of rep whose prog drops, for areas with an explicit areaTasks list only,
@@ -21,7 +23,7 @@
  *   DRTASKS                 the default task list of a system with no settings row (or no tasks)
  *   cfgFrom(row)            an x_drcfg settings row (or null) as every caller sees it: missing/bad fields filled with defaults
  *                           {areas, tasks, areaTasks, taskWeights}
- *   isCfgRow(row)           an x_drcfg row that is a system's settings: not {type:'plan'} and not {type:'proj'} (legacy rows have no type)
+ *   isCfgRow(row)           an x_drcfg row that is a system's settings: not {type:'plan'} and not {type:'proj'}, not {type:'sched'} (legacy rows have no type)
  *   projCfgFrom(row)        a project's {type:'proj'} row (or null) as DRC.projOverall takes it: {sysWeights} ({} with none)
  *   sortIssues(list, today) open issues [{i, age}] (age = days since opened), oldest first (no date last), then by no
  *   helpers: key(a,t), sysName(s), fmtV(v), fmtDate(iso), daysBetween(from,to), openIssues(list), docId(prefix,key)
@@ -155,7 +157,13 @@
       taskWeights: (r && obj(r.taskWeights)) || {}
     };
   }
-  function isCfgRow(r) { return !!r && r.type !== 'plan' && r.type !== 'proj'; }
+  function isCfgRow(r) { return !!r && r.type !== 'plan' && r.type !== 'proj' && r.type !== 'sched'; }
+
+  /** one task's % over the areas that have it: the unweighted mean of the non-null pctOf of the cells area|task, null with none */
+  function taskPct(prog, task, cfg) {
+    var p = prog || {}, areas = (cfg && cfg.areas) || [];
+    return mean(areas.filter(function (a) { return areaTasksOf(cfg, a).indexOf(task) >= 0; }).map(function (a) { return pctOf(p[key(a, task)]); }));
+  }
   function projCfgFrom(r) { return { sysWeights: (r && obj(r.sysWeights)) || {} }; }
   function sortIssues(list, today) {
     return openIssues(list).map(function (i) { return { i: i, age: daysBetween(i.opened, today) }; })
@@ -235,7 +243,7 @@
   var DRC = {
     NO_SYSTEM: NO_SYSTEM, DRTASKS: DRTASKS, cfgFrom: cfgFrom, isCfgRow: isCfgRow, projCfgFrom: projCfgFrom, sortIssues: sortIssues, has: has, key: key, sysName: sysName, pctOf: pctOf, overall: overall, weightOf: weightOf, unweightedTasks: unweightedTasks,
     projOverall: projOverall, unweightedSystems: unweightedSystems, delta: delta,
-    stalled: stalled, stalledCount: stalledCount, areaPct: areaPct, areaTasksOf: areaTasksOf, maskReport: maskReport, fmtV: fmtV, fmtDate: fmtDate,
+    stalled: stalled, stalledCount: stalledCount, areaPct: areaPct, taskPct: taskPct, areaTasksOf: areaTasksOf, maskReport: maskReport, fmtV: fmtV, fmtDate: fmtDate,
     daysBetween: daysBetween, openIssues: openIssues, summaryLine: summaryLine, lineText: lineText, docId: docId
   };
   if (typeof module === 'object' && module.exports) module.exports = DRC;
