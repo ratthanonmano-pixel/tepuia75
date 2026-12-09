@@ -24,7 +24,7 @@ body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#2B1D10 0%,var(--bg)
 .who h1{margin:0;font-size:26px;font-weight:800;letter-spacing:.3px}
 .who p{margin:0;color:var(--mute);font-size:15px}
 nav{display:grid;grid-template-columns:repeat(3,minmax(0,280px));gap:20px;width:100%;justify-content:center}
-nav a{display:flex;flex-direction:column;gap:6px;min-height:150px;padding:24px 24px 22px;border-radius:16px;background:var(--panel);border:1px solid var(--line);color:var(--ink);text-decoration:none;
+nav a{display:flex;flex-direction:column;gap:6px;min-height:130px;justify-content:center;padding:24px 24px 22px;border-radius:16px;background:var(--panel);border:1px solid var(--line);color:var(--ink);text-decoration:none;
   transition:border-color .15s,background .15s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 nav a:hover{border-color:var(--acc2);background:#2C2014}
 nav a:active{background:#33251A}
@@ -32,7 +32,6 @@ nav a:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
 nav svg{width:34px;height:34px;color:var(--acc);margin-bottom:8px;flex:none}
 nav b{font-size:22px;font-weight:700;line-height:1.25}
 nav a div{display:flex;flex-direction:column;gap:4px}
-nav span{color:var(--mute);font-size:15px}
 @media(max-width:900px){nav{grid-template-columns:minmax(0,520px)}nav a{min-height:0;flex-direction:row;align-items:center;gap:18px;padding:22px}nav svg{margin:0}nav a div{gap:2px}}
 @media(prefers-reduced-motion:reduce){nav a{transition:none}}
 </style>
@@ -45,11 +44,11 @@ nav span{color:var(--mute);font-size:15px}
 </header>
 <nav aria-label="เลือกแอป">
   <a href="form.html" id="go_form"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3.5h6v2H9z"/><path d="M8.5 11l2 2 4-4"/><path d="M8.5 17h7"/></svg>
-    <div><b>Form</b><span>ฟอร์มงานเทสต์ ใบขอตรวจ และสถานะเอกสาร</span></div></a>
+    <div><b>Form</b></div></a>
   <a href="dr.html" id="go_dr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M7.5 14h4M7.5 17h7"/></svg>
-    <div><b>Daily Report</b><span>รายงานความคืบหน้ารายวันแยกตามระบบ</span></div></a>
+    <div><b>Daily Report</b></div></a>
   <a href="dashboard.html" id="go_dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>
-    <div><b>Dashboard</b><span>ภาพรวมโปรเจกต์สำหรับเจ้าของและ PM</span></div></a>
+    <div><b>Dashboard</b></div></a>
 </nav>
 </body>
 </html>
