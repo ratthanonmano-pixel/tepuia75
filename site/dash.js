@@ -313,7 +313,7 @@
     var g = UI.gate;
     if (!g && show) {
       g = UI.gate = document.createElement('div'); g.id = 'gdbgate';
-      g.innerHTML = '<div class="lmcard"><h3>TEPUIA 75</h3><p class="sub">ภาพรวมโปรเจกต์</p><button type="button" class="btn pri" id="gdbsignin">เข้าสู่ระบบด้วย Google</button><div id="gdbgbtn"></div><p class="err" id="gdbmsg"></p></div>';
+      g.innerHTML = '<div class="lmcard"><h3>TEPUIA 75</h3><p class="sub">ภาพรวมโปรเจกต์</p><button type="button" class="btn pri" id="gdbsignin">เข้าสู่ระบบด้วย Google</button><div id="gdbgbtn"></div><p class="err" id="gdbmsg"></p><a id="gatehome" href="./" style="display:inline-block;margin-top:10px;min-height:44px;line-height:44px;padding:0 12px;color:inherit;opacity:.8;text-decoration:underline">⌂ กลับหน้าแรก</a></div>';
       document.body.appendChild(g);
       g.querySelector('#gdbsignin').addEventListener('click', gdbSignIn);
     }

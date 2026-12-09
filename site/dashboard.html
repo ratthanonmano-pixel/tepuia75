@@ -13,6 +13,8 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Sarabun,'Noto Sans Thai','Leelawadee UI',Tahoma,system-ui,sans-serif}
 body{height:100vh;padding:clamp(14px,2.4vh,28px) clamp(18px,1.9vw,36px) clamp(10px,2vh,24px);display:flex;flex-direction:column;gap:clamp(10px,1.8vh,20px)}
 header{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;flex:none}
+header .home{display:inline-flex;align-items:center;min-height:var(--t);padding:0 14px;font-size:16px;color:var(--ink);text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;white-space:nowrap}
+header .home:hover{border-color:var(--acc2)}header .home:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 header h1{font-size:clamp(22px,2.8vh,30px);margin:0;font-weight:800;letter-spacing:.2px}
 header .proj{margin-left:6px;font-size:clamp(22px,2.8vh,30px);color:var(--acc);font-weight:800}
 header .wnote{color:var(--acc);border:1px solid var(--acc2);border-radius:8px;padding:3px 10px;font-size:14px}
@@ -79,6 +81,7 @@ footer{color:var(--mute);font-size:14px;display:flex;justify-content:space-betwe
 </head>
 <body>
 <header>
+  <a class="home" id="homelink" href="./" title="กลับหน้าแรก (เลือกแอป)">⌂ หน้าแรก</a>
   <h1>TEPUIA 75 · ภาพรวมโปรเจกต์</h1><span class="proj" id="projname"></span>
   <span class="wnote" id="wnote" hidden>ถ่วงน้ำหนักตามที่ตั้งไว้</span>
   <select id="proj" aria-label="เลือกโปรเจกต์"></select>

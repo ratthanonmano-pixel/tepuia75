@@ -29,12 +29,12 @@
  *                                (no report, or blank cells only) by the latest date shows 0% with notStarted: true (Rulings 7, 9); blank: true = it has a report but no
  *                                number and is not counted (no number anywhere, or no settings row); unweighted: what has no weight while
  *                                weights are set (DRC.unweightedSystems / DRC.unweightedTasks — not counted in the %)
- *   kindName(kind)               the form's name of a doclog kind (index.html's form list), else the kind code
+ *   kindName(kind)               the form's name of a doclog kind (form.html's form list), else the kind code
  */
 (function (root) {
   'use strict';
   var DRC = root.DRC || (typeof require === 'function' ? require('./dr-core.js') : null);
-  // index.html TYPES (+ rfi), in the form list's order
+  // form.html TYPES (+ rfi), in the form list's order
   var KINDS = [['rfi', 'Request for Inspection'], ['rec', 'Receptacle Test Report'], ['lt', 'Lighting Test Report'], ['lx', 'Illumination (Lux) Test Report'],
     ['fa', 'Fire Alarm Test Report'], ['el', 'Emergency Light & Exit Sign Test Report'], ['pa', 'Public Address Test Report'],
     ['db', 'Distribution Board Current & Voltage'], ['vt', 'Ventilation Air Balance Test Report'], ['ir', 'Insulation Resistance (Megger) Test Report'],

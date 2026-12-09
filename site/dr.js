@@ -220,7 +220,8 @@
     else msg('บันทึกไม่สำเร็จ: ' + ((e && e.message) || ''));
   }
   var leaving = false;
-  /** Leave the page (the Dashboard link): pending edits are saved first; if that fails, stay and say so. */
+  window.addEventListener('pageshow', function (e) { if (e.persisted) leaving = false; });   // back from the browser cache
+  /** Leave the page (the Dashboard / หน้าแรก links): pending edits are saved first; if that fails, stay and say so. */
   async function leaveTo(href) {
     if (S.dirty || S.saving) {
       await flush();
@@ -1709,7 +1710,7 @@
     var g = UI.gate;
     if (!g && show) {
       g = UI.gate = document.createElement('div'); g.id = 'gdbgate';
-      g.innerHTML = '<div class="lmcard"><img alt=""><h3>TEPUIA 75</h3><p class="sub">Daily Report</p><button type="button" class="btn pri" id="gdbsignin">เข้าสู่ระบบด้วย Google</button><div id="gdbgbtn"></div><p class="err" id="gdbmsg"></p></div>';
+      g.innerHTML = '<div class="lmcard"><img alt=""><h3>TEPUIA 75</h3><p class="sub">Daily Report</p><button type="button" class="btn pri" id="gdbsignin">เข้าสู่ระบบด้วย Google</button><div id="gdbgbtn"></div><p class="err" id="gdbmsg"></p><a id="gatehome" href="./" style="display:inline-block;margin-top:10px;min-height:44px;line-height:44px;padding:0 12px;color:inherit;opacity:.8;text-decoration:underline">⌂ กลับหน้าแรก</a></div>';
       var logo = document.querySelector('.brand img'); g.querySelector('img').src = logo ? logo.getAttribute('src') : '';
       document.body.appendChild(g);
     }
@@ -1758,9 +1759,11 @@
     }
     DB = GDB.db();
     $('#dashlink').hidden = false;                      // the meeting dashboard (gdb mode only, like this page)
-    $('#dashlink').addEventListener('click', function (e) {
-      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   // new tab / window: this page stays open
-      e.preventDefault(); leaveTo(this.getAttribute('href'));
+    ['#dashlink', '#homelink'].forEach(function (sel) {  // the Dashboard and หน้าแรก links: save pending edits first
+      $(sel).addEventListener('click', function (e) {
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   // new tab / window: this page stays open
+        e.preventDefault(); leaveTo(this.getAttribute('href'));
+      });
     });
     window.addEventListener('beforeunload', function (e) {   // unsaved edits (autosave waits DEBOUNCE_MS): ask first
       if (leaving || !(S.dirty || S.saving)) return;
