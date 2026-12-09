@@ -129,11 +129,37 @@
     });
   }
 
+  /* ---- the sign-in is kept for the other pages of the app (form / Daily Report / Dashboard) ----
+     Google's ID token is valid for about an hour; it is kept in this browser until then, so moving
+     between pages (or reloading) does not ask for Google again. Sign-out / not allowed / a rejected
+     token forget it. */
+  var KEEP_MIN_MS = REFRESH_EARLY_MS;     // don't reuse a token that is already due for a refresh
+  function keepKey() { return 'gdb-auth:' + (cfg ? cfg.clientId : ''); }
+  function keepToken(t, exp) {
+    try { localStorage.setItem(keepKey(), JSON.stringify({ t: t, exp: exp || (Date.now() + 50 * 60 * 1000) })); } catch (e) {}
+  }
+  /** forget the kept token — only if it is this page's (another tab may have kept a newer one) */
+  function forgetToken() {
+    try {
+      var v = JSON.parse(localStorage.getItem(keepKey()) || 'null');
+      if (!v || !token || v.t === token) localStorage.removeItem(keepKey());
+    } catch (e) {}
+  }
+  function keptToken() {
+    try {
+      var v = JSON.parse(localStorage.getItem(keepKey()) || 'null');
+      if (v && v.t && Number(v.exp) - Date.now() > KEEP_MIN_MS) return v;
+    } catch (e) {}
+    try { localStorage.removeItem(keepKey()); } catch (e) {}
+    return null;
+  }
+
   function onCredential(resp) {
     var t = resp && resp.credential;
     if (!t) return;
     token = t;
     tokenExp = jwtExp(t);
+    keepToken(t, tokenExp);
     scheduleRefresh();
     var w = waiters; waiters = [];
     w.forEach(function (x) { x.resolve(t); });
@@ -177,6 +203,7 @@
   }
 
   function expired() {
+    forgetToken();
     token = null;
     tokenExp = 0;
     clearTimeout(refreshTimer);
@@ -189,6 +216,7 @@
   }
 
   function denied() {
+    try { localStorage.removeItem(keepKey()); } catch (e) {}
     legacy = { usersName: '', oldNames: [] };
     dropUserData();
     dataOwner = null;
@@ -215,7 +243,7 @@
       return clone(me);
     }, function (e) {
       if (e.code === 'FORBIDDEN') { denied(); throw err('denied', 'บัญชีนี้ยังไม่ได้รับอนุญาต — ติดต่อผู้ดูแล'); }
-      if (e.code === 'AUTH') { token = null; setStatus('auth'); }
+      if (e.code === 'AUTH') { forgetToken(); token = null; setStatus('auth'); }
       throw e;
     });
   }
@@ -489,6 +517,15 @@
     },
     signIn: function () {
       if (!gisReady) return Promise.reject(err('AUTH', 'GDB.init() not called'));
+      // a token not checked yet (e.g. the first check failed offline) is tried again before asking Google
+      var kept = token ? (!me && tokenExp - Date.now() > KEEP_MIN_MS ? { t: token, exp: tokenExp } : null) : keptToken();
+      if (kept) {                          // signed in on another page of the app: no Google prompt
+        token = kept.t; tokenExp = jwtExp(kept.t) || Number(kept.exp); scheduleRefresh();
+        return afterSignIn().catch(function (e) {
+          if (e && e.code === 'AUTH') return GDB.signIn();   // rejected (afterSignIn forgot it): ask Google
+          throw e;
+        });
+      }
       return gisReady.then(requestToken).then(function (t) {
         if (!t) throw err('NO_PROMPT', 'Google prompt not shown — use GDB.renderButton');
         return afterSignIn();
@@ -501,6 +538,7 @@
       });
     },
     signOut: function () {
+      try { localStorage.removeItem(keepKey()); } catch (e) {}
       legacy = { usersName: '', oldNames: [] };
       dropUserData();
       dataOwner = null;
