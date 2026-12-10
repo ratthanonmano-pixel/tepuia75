@@ -6,7 +6,7 @@
  * Start and Duration are stored, Finish is derived (PLAN.finishOf). A task with usable predecessors has its Start computed (PLAN.schedule).
  * Pure logic lives in plan-core.js (PLAN): every structural edit is a PLAN op, then PLAN.schedule, then re-render + autosave.
  * Save: autosave after DEBOUNCE_MS, get-before-set; a newer row by someone else -> conflict bar (#pl_conflict), never a silent overwrite.
- * Collapsed summaries are per device (localStorage 'plan-fold:<pid>'), the splitter position too ('plan-split'); neither is saved to the row.
+ * Collapsed summaries are per device (localStorage 'plan-fold:<pid>'), the splitter position too ('plan-split2'; the older key is ignored so the narrower Description default applies); neither is saved to the row.
  * DOM contract (Task 4 builds on it): #pl_split > #pl_grid (grid pane: .gh header, #pl_rows) + #pl_splitter + #pl_gantt (> #pl_chart: .g-head
  *      with .g-month, #pl_gbody with .g-row); rows [data-row="<id>"] in both panes, same order, 44px; classes sel / summary / hl / behind;
  *      fold toggle [data-fold="<id>"]; grid cells [data-f="desc|dur|start|finish|preds|link|pct:<id>"], [data-c="no|planned|actual|gap:<id>"];
@@ -35,13 +35,13 @@
   var ZOOM = { day: 28, week: 8, month: 2.5 }, ZOOM_KEY = 'plan-zoom';   // px per day; the choice is remembered per device
   var ROW_H = 44, DRAG_MIN = 4, TOUCH_MIN = 10, HOLD_MS = 300, HOLD_SLOP = 8;   // touch: sideways px before a bar drag; long press for the ≡ handle                           // row height (both panes); px a pointer must travel before a press becomes a drag
   var MSG_LIMIT = 'ถูกจำกัดโดยงาน ';
-  var SPLIT_MIN = 0.55, SPLIT_MAX = 0.72, SPLIT_KEY = 'plan-split';
+  var SPLIT_MIN = 0.4, SPLIT_MAX = 0.72, SPLIT_KEY = 'plan-split2';
   var NO_W = 84, NO_W_TOUCH = 106;                       // Item column (CSS --cno): ≡ handle (18px / 44px on touch) + numbers up to 1.1.1.1.1
   var WIDE = 1600;                                        // from this viewport width the default split shows every column (through จริง %)
   function gridAll() { return gridFirst() + 160 + 72 + 132; }
   function gridFirst() {                                  // Item..ก่อนหน้า (CSS --cols): visible without scrolling the grid pane when the screen allows
     var coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
-    return (coarse ? NO_W_TOUCH : NO_W) + 346 + 56 + 112 + 112 + 84 + 4;
+    return (coarse ? NO_W_TOUCH : NO_W) + 240 + 56 + 112 + 112 + 84 + 4;
   }
 
   var $ = function (s) { return document.querySelector(s); };
@@ -528,9 +528,20 @@
     ch.style.width = W + 'px';
     if (hd.dataset.k !== key) {
       hd.dataset.k = key;
-      hd.innerHTML = months.map(function (mo) { return '<div class="g-month" style="left:' + mo.from * px + 'px;width:' + (mo.to - mo.from + 1) * px + 'px">' + esc(mo.label) + '</div>'; }).join('');
+      hd.innerHTML = months.map(function (mo) { return '<div class="g-month" style="left:' + mo.from * px + 'px;width:' + (mo.to - mo.from + 1) * px + 'px">' + esc(mo.label) + '</div>'; }).join('') + dayTicks(v.span, n, px);
     }
     paintBars();
+  }
+  /** second header row: the day of month for every day (zoom วัน), for every Monday (สัปดาห์); nothing at เดือน */
+  function dayTicks(sp, n, px) {
+    if (!sp || px < 6) return '';
+    var out = '', step = px >= 20 ? 1 : 7, d0 = new Date(sp.from + 'T00:00:00Z');
+    for (var i = 0; i < n; i++) {
+      var d = new Date(d0.getTime() + i * 864e5), wd = d.getUTCDay();
+      if (step === 7 && wd !== 1) continue;
+      out += '<div class="g-day' + (step === 1 && (wd === 0 || wd === 6) ? ' we' : '') + '" style="left:' + i * px + 'px;width:' + step * px + 'px">' + d.getUTCDate() + '</div>';
+    }
+    return out;
   }
   /** x (px from the chart's left edge) of the start of day iso */
   function xOf(iso, sp) { return PLAN.daysBetween(sp.from, iso) * zoomPx(); }

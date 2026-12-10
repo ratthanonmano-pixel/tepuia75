@@ -94,8 +94,8 @@ body.plan main{flex:1 1 auto;min-height:0;width:100%;padding:8px 18px 10px;displ
 #pl_splitter{flex:none;width:12px;cursor:col-resize;touch-action:none;background:var(--line);position:relative;z-index:4}
 #pl_splitter::after{content:'';position:absolute;top:0;bottom:0;left:-8px;right:-8px}
 #pl_splitter:hover,#pl_splitter.on{background:var(--acc2)}
-#pl_grid{--cno:84px;--cols:var(--cno) minmax(346px,1fr) 56px 112px 112px 84px 160px 72px 132px}
-#pl_grid .gh,#pl_rows{min-width:calc(1074px + var(--cno))}
+#pl_grid{--cno:84px;--cols:var(--cno) 240px 56px 112px 112px 84px 160px 72px 132px}
+#pl_grid .gh,#pl_rows{min-width:calc(968px + var(--cno))}
 @media (pointer:coarse){#pl_grid{--cno:106px}}
 #pl_grid .gh,#pl_grid .r{display:grid;grid-template-columns:var(--cols)}
 #pl_grid .gh,#pl_chart .g-head{position:sticky;top:0;z-index:3;height:48px;background:var(--panel);box-shadow:inset 0 -1px 0 var(--line)}
@@ -130,7 +130,9 @@ body.plan main{flex:1 1 auto;min-height:0;width:100%;padding:8px 18px 10px;displ
 #pl_grid .r.behind .pc.act{color:var(--bad);font-weight:700}
 #pl_chart{position:relative;min-width:100%}
 #pl_chart .g-head{position:sticky;overflow:hidden}
-#pl_chart .g-month{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);padding:12px 6px;font-size:13px;color:var(--acc);white-space:nowrap;overflow:hidden}
+#pl_chart .g-day{position:absolute;top:24px;height:24px;border-left:1px solid var(--line);font-size:11px;line-height:24px;text-align:center;color:var(--mute);white-space:nowrap;overflow:hidden}
+#pl_chart .g-day.we{color:var(--acc2)}
+#pl_chart .g-month{position:absolute;top:0;height:24px;border-left:1px solid var(--line);padding:4px 6px;font-size:13px;color:var(--acc);white-space:nowrap;overflow:hidden}
 /* Gantt bars (Task 4): rows are the positioning context; plan bar accent, summary bracket, actual bar blue, today red */
 #pl_gbody{position:relative}
 #pl_chart .g-row{position:relative}
@@ -161,7 +163,7 @@ body.plan main{flex:1 1 auto;min-height:0;width:100%;padding:8px 18px 10px;displ
 #pl_grid .r.reo{outline:2px solid #4FA3E8;outline-offset:-2px}
 #pl_grid .r.behind [data-c^="no:"],#pl_grid .r.behind .d input{color:var(--bad)}
 @media (pointer:coarse){#pl_grid .hdl{width:44px}}
-#pl_dropline{position:absolute;left:0;height:3px;width:100%;min-width:calc(1074px + var(--cno));background:#4FA3E8;z-index:4;pointer-events:none}
+#pl_dropline{position:absolute;left:0;height:3px;width:100%;min-width:calc(968px + var(--cno));background:#4FA3E8;z-index:4;pointer-events:none}
 #pl_toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:6px;padding:4px 6px 4px 16px;border-radius:12px;background:#F2E6D8;color:#2B1A0A;box-shadow:var(--shadow);font-size:15px}
 #pl_undo{font:inherit;font-weight:700;min-height:44px;min-width:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:#8A4A10;cursor:pointer;text-decoration:underline}
 </style>
