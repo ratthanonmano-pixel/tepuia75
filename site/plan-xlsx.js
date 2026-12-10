@@ -1,15 +1,15 @@
 /* PLANX — paints PLAN.excelModel() into an .xlsx with ExcelJS (sheet "แผนงาน"). Browser: global PLANX. Node: require('./plan-xlsx.js').
  *
  *   build(ExcelJS, model)         Workbook. Layout: rows 1-2 titles, row 3 month header (merged over each month's day columns), row 4 header,
- *                                 then the model's body rows; 7 text columns, then one narrow column per day (row 4 has no day numbers: they render as ##### at that width).
- *                                 Page setup: landscape, fit to 1 page wide (any number tall). Frozen below the header / after column G.
+ *                                 then the model's body rows; 8 text columns, then one narrow column per day (row 4 has no day numbers: they render as ##### at that width).
+ *                                 Page setup: landscape, fit to 1 page wide (any number tall). Frozen below the header / after column H.
  *                                 Dates are Excel dates ('[$-41E]d-mmm-yy'); today's column gets a red left border (month row down).
  *   download(model, filename)     Promise. Browser only: loads vendor/exceljs/exceljs.min.js once (script tag), builds, saves via Blob + <a download>.
  */
 (function (root) {
   'use strict';
-  var TEXT_COLS = 7, DAY_W = 0.9, DATE_FMT = '[$-41E]d-mmm-yy';
-  var WIDTHS = [7, 46, 10, 12, 12, 8, 8];
+  var TEXT_COLS = 8, DAY_W = 0.9, DATE_FMT = '[$-41E]d-mmm-yy';
+  var WIDTHS = [7, 46, 10, 12, 12, 10, 8, 8];
   var GREY = '#D9D9D9', RED = '#FF0000';
   var loading = null;
 
@@ -86,7 +86,7 @@
             c.numFmt = DATE_FMT;
           } else c.value = v;
         }
-        c.font = { bold: !!r.bold, size: 10, color: k3 === 6 && r.behind ? { argb: argb(RED) } : undefined };
+        c.font = { bold: !!r.bold, size: 10, color: k3 === 7 && r.behind ? { argb: argb(RED) } : undefined };
         c.alignment = { vertical: 'middle', horizontal: k3 === 1 ? 'left' : 'center' };
         if (rowFill) c.fill = rowFill;
         c.border = { bottom: dotted };
