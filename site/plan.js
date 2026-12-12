@@ -10,7 +10,8 @@
  * DOM contract (Task 4 builds on it): #pl_split > #pl_grid (grid pane: .gh header, #pl_rows) + #pl_splitter + #pl_gantt (> #pl_chart: .g-head
  *      with .g-month, #pl_gbody with .g-row); rows [data-row="<id>"] in both panes, same order, 44px; classes sel / summary / hl / behind;
  *      fold toggle [data-fold="<id>"]; grid cells [data-f="desc|dur|start|finish|preds|link|pct:<id>"], [data-c="no|planned|actual|gap:<id>"];
- *      toolbar #pl_add #pl_del #pl_outdent #pl_indent #pl_up #pl_down #pl_link #pl_unlink #pl_hl #pl_multi #pl_zday #pl_zweek #pl_zmonth
+ *      toolbar #pl_add #pl_outdent #pl_indent #pl_del, menu #pl_more → #pl_more_menu (#pl_up #pl_down #pl_link #pl_unlink #pl_hl #pl_multi),
+ *      #pl_multi_off chip, #pl_zday #pl_zweek #pl_zmonth
  *      #pl_today_btn #pl_export; confirm bar #pl_confirm (#pl_confirm_ok / #pl_confirm_cancel); toast #pl_toast (#pl_undo);
  *      #pl_contractor #pl_cstart #pl_cfinish #pl_status #pl_msg #pl_total. PL.select(ids), PL._S.items / PL._S.sel for tests.
  * Gantt pane: inside each .g-row a plan bar .g-bar[data-id] (task; class behind) or .g-sum[data-id] (summary), the actual bar .g-act[data-id];
@@ -263,6 +264,7 @@
   }
   function empty(box, t) { box.dataset.k = ''; box.innerHTML = '<p class="empty">' + t + '</p>'; }
   function tb(id, label, extra) { return '<button type="button" class="btn" id="' + id + '"' + (extra || '') + '>' + label + '</button>'; }
+  function mi(id, label, extra) { return '<button type="button" class="mi" role="menuitem" id="' + id + '"' + (extra || '') + '>' + label + '</button>'; }
   function skeleton() {
     return '<div class="plhd">' +
         '<label class="f w">Contractor<input id="pl_contractor" autocomplete="off"></label>' +
@@ -275,14 +277,20 @@
       '<div id="pl_conflict"></div>' +
       '<div class="pl-tb" role="toolbar" aria-label="เครื่องมือแผนงาน">' +
         '<button type="button" class="btn pri" id="pl_add" title="เพิ่มงานใต้แถวที่เลือก (Insert)">+ งาน</button>' +
-        tb('pl_del', 'ลบ', ' title="ลบแถวที่เลือก (Delete)"') +
-        tb('pl_outdent', 'เลื่อนออก', ' title="Alt+Shift+←"') + tb('pl_indent', 'เลื่อนเข้า', ' title="Alt+Shift+→"') +
-        tb('pl_up', '▲ ย้ายขึ้น') + tb('pl_down', '▼ ย้ายลง') +
-        tb('pl_link', 'เชื่อมงาน', ' title="งานที่เลือกเริ่มต่อจากงานที่เลือกก่อนหน้า"') + tb('pl_unlink', 'ยกเลิกเชื่อม') +
-        tb('pl_hl', 'ไฮไลต์') + tb('pl_multi', 'เลือกหลายแถว', ' aria-pressed="false"') +
+        '<span class="grp">' + tb('pl_outdent', '⇤ เลื่อนออก', ' title="ย้ายแถวที่เลือกออกจากหมวด (Alt+Shift+←)"') +
+          tb('pl_indent', 'เลื่อนเข้า ⇥', ' title="ทำให้แถวที่เลือกเป็นงานย่อยของแถวด้านบน (Alt+Shift+→)"') +
+          tb('pl_del', 'ลบ', ' title="ลบแถวที่เลือก (Delete)"') + '</span>' +
+        '<span class="more"><button type="button" class="btn" id="pl_more" aria-haspopup="menu" aria-expanded="false" aria-controls="pl_more_menu">⋯ เพิ่มเติม</button>' +
+          '<span id="pl_more_menu" role="menu" hidden>' +
+            mi('pl_up', '▲ ย้ายขึ้น') + mi('pl_down', '▼ ย้ายลง') +
+            mi('pl_link', 'เชื่อมงาน', ' title="งานที่เลือกเริ่มต่อจากงานที่เลือกก่อนหน้า"') + mi('pl_unlink', 'ยกเลิกเชื่อม') +
+            mi('pl_hl', 'ไฮไลต์') + mi('pl_multi', 'เลือกหลายแถว', ' aria-pressed="false"') +
+          '</span></span>' +
+        '<button type="button" class="btn chipbtn" id="pl_multi_off" hidden title="ปิดการเลือกหลายแถว">เลือกหลายแถวอยู่ ✕</button>' +
         '<span class="sp"></span>' +
         '<span class="seg">' + tb('pl_zday', 'วัน', ' aria-pressed="false"') + tb('pl_zweek', 'สัปดาห์', ' aria-pressed="false"') + tb('pl_zmonth', 'เดือน', ' aria-pressed="false"') + '</span>' +
-        tb('pl_today_btn', 'วันนี้', ' title="เลื่อนไปที่วันนี้"') + tb('pl_export', 'Export Excel') +
+        tb('pl_today_btn', 'วันนี้', ' title="เลื่อนไปที่วันนี้"') +
+        '<button type="button" class="btn xl" id="pl_export" title="ดาวน์โหลดแผนเป็นไฟล์ Excel">⬇ Excel</button>' +
       '</div>' +
       '<div id="pl_confirm" class="banner" role="alert" hidden><span id="pl_confirm_text"></span>' +
         '<button type="button" class="btn pri" id="pl_confirm_ok">ทำต่อ</button><button type="button" class="btn" id="pl_confirm_cancel">ยกเลิก</button></div>' +
@@ -449,7 +457,8 @@
     dis('pl_outdent', !n || !!PLAN.outdent(items, S.sel).error);
     dis('pl_up', n !== 1 || !!PLAN.moveUp(items, S.sel[0]).error);
     dis('pl_down', n !== 1 || !!PLAN.moveDown(items, S.sel[0]).error);
-    var m = $('#pl_multi'); m.setAttribute('aria-pressed', String(S.multi));
+    var m = $('#pl_multi'); m.setAttribute('aria-pressed', String(S.multi)); m.textContent = S.multi ? 'เลือกหลายแถว ✓' : 'เลือกหลายแถว';
+    var off = $('#pl_multi_off'); if (off) off.hidden = !S.multi;
   }
 
   /* ---------------- plan vs actual (from the Daily Report) ---------------- */
@@ -829,7 +838,7 @@
   /* ---------------- export ---------------- */
   function paintExport() {
     var b = $('#pl_export'); if (!b) return;
-    b.disabled = S.exporting; b.textContent = S.exporting ? 'กำลังสร้างไฟล์…' : 'Export Excel';
+    b.disabled = S.exporting; b.textContent = S.exporting ? 'กำลังสร้างไฟล์…' : '⬇ Excel';
   }
   async function doExport() {
     if (S.exporting || !S.plan) return;
@@ -1033,13 +1042,26 @@
     pl_up: function () { opMove(-1); }, pl_down: function () { opMove(1); }, pl_link: opLink, pl_unlink: opUnlink, pl_hl: opHighlight,
     pl_export: doExport, pl_undo: opUndo,
     pl_multi: function () { S.multi = !S.multi; paintTools(); },
+    pl_multi_off: function () { S.multi = false; paintTools(); },
+    pl_more: function () { moreMenu($('#pl_more_menu').hidden); },
     pl_zday: function () { setZoom('day'); }, pl_zweek: function () { setZoom('week'); }, pl_zmonth: function () { setZoom('month'); },
     pl_today_btn: scrollToday,
     pl_confirm_ok: function () { var p = S.pending; if (p) applyShift(p.dir, p.ids); },
     pl_confirm_cancel: function () { S.pending = null; paintConfirm(); }
   };
+  /** the "⋯ เพิ่มเติม" menu: less-used outline actions; closes on a choice, an outside click or Esc */
+  function moreMenu(open) {
+    var m = $('#pl_more_menu'), b = $('#pl_more'); if (!m || !b) return;
+    m.hidden = !open; b.setAttribute('aria-expanded', String(!!open));
+    if (open) { var f = m.querySelector('button:not([disabled])'); if (f) f.focus(); }
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && $('#pl_more_menu') && !$('#pl_more_menu').hidden) { moreMenu(false); $('#pl_more').focus(); }
+  });
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button');
+    var menu = $('#pl_more_menu');
+    if (menu && !menu.hidden && !(b && b.id === 'pl_more')) moreMenu(false);
     if (b && OPS[b.id]) { OPS[b.id](); return; }
     if (b && b.dataset.fold) { toggleFold(b.dataset.fold); return; }
     if (b && b.id === 'pl_cf_load') {
