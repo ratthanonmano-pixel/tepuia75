@@ -118,9 +118,9 @@
     var out = Object.assign({}, rep), prog = rep.prog || {}, areas = (cfg && cfg.areas) || [], keep = {};
     Object.keys(prog).forEach(function (k) {
       var i = k.indexOf('|'), a = i < 0 ? k : k.slice(0, i), t = i < 0 ? '' : k.slice(i + 1);
-      var own = cfg && cfg.areaTasks && cfg.areaTasks[a];
-      // only an area with its own list is masked; areas with no list (old rows) keep every key exactly as before
-      if (areas.indexOf(a) < 0 || !Array.isArray(own) || areaTasksOf(cfg, a).indexOf(t) >= 0) keep[k] = prog[k];
+      // only the cells the current settings show: a removed / renamed area or task keeps its old value in the
+      // report (carried day to day) but must not count; no areas set up yet = keep everything
+      if (!areas.length || (areas.indexOf(a) >= 0 && areaTasksOf(cfg, a).indexOf(t) >= 0)) keep[k] = prog[k];
     });
     out.prog = keep;
     return out;
