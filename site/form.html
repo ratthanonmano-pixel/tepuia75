@@ -33,6 +33,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;fl
 @keyframes splashmove{0%{transform:translateX(-120%)}100%{transform:translateX(360%)}}
 #splash.gone{opacity:0;pointer-events:none}
 @media print{#splash{display:none!important}}
+#kbhint{display:none}@media screen and (pointer:fine) and (min-width:1024px){body:not(.kbhintoff) #kbhint{display:flex;align-items:center;gap:8px}}#kbhint{font-size:12px;color:var(--mute);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:3px 10px;margin-bottom:8px}#kbhint #kbhinttxt{flex:1}#kbhint .kbx{border:0;background:none;color:var(--mute);cursor:pointer;font-size:12px;padding:0 4px}@media print{#kbhint{display:none!important}}
 #kbhelp{font-size:12px;line-height:1.9;color:var(--mute);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:5px 10px;margin-bottom:10px}#kbhelp span{display:inline-block;margin-right:12px}#kbhelp kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;margin-right:2px;background:var(--panel);color:var(--ink)}@media print{#kbhelp{display:none!important}}
 h1{margin:0;font-size:19px;font-weight:700}
 .btn{font:inherit;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:7px 14px;border-radius:8px;cursor:pointer;transition:filter .15s,box-shadow .15s,transform .05s}
@@ -290,7 +291,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box
 </div></div>
 <main class="app">
 <section class="editor no-print" id="ed" aria-label="กรอกข้อมูล"></section>
-<section class="pv"><div class="ftool no-print"><div class="tl"><select id="ftype" aria-label="เลือกฟอร์ม"></select><span class="ftdoc"><span id="docno_view"></span><button class="btn" id="gendocno" title="สร้างเลขที่อัตโนมัติ">สร้างเลข</button></span><button class="btn pri" id="savestatus" title="บันทึก/อัปเดตสถานะเอกสารนี้">บันทึก</button><span class="hint" id="fit"></span></div><div class="ftmsg"><span class="hint" id="syncst"></span><span class="hint" id="savestatusmsg"></span><span class="hint" id="docnummsg"></span></div><div class="tr"><button class="btn" id="prt">พิมพ์ / PDF</button><button type="button" class="btn" id="kbtoggle" aria-controls="kbhelp" aria-label="ปุ่มลัด" title="แสดง/ซ่อนปุ่มลัด">⌨</button><span class="fzc" title="ขนาดตัวอักษรในฟอร์ม (มีผลตอนพิมพ์ด้วย)">ตัวอักษร <button class="btn" id="fzm" aria-label="ลดขนาดตัวอักษร">A−</button><button class="btn" id="fzr" title="กลับเป็น 100%"><span id="fzv">100%</span></button><button class="btn" id="fzp" aria-label="เพิ่มขนาดตัวอักษร">A+</button></span><details id="ftmore"><summary class="btn" title="เมนูเพิ่มเติม">…</summary><div class="ftmenu"><button class="btn" id="nxt">ฉบับถัดไป</button><button class="btn" id="clr">ล้างฟอร์มนี้</button><button type="button" class="btn" id="edtoggle" aria-controls="ed" title="ซ่อน/แสดงแถบกรอกข้อมูลด้านซ้าย">◀ ซ่อนแถบซ้าย</button></div></details></div></div><div id="kbhelp" class="no-print" aria-label="ปุ่มลัด"><b>ปุ่มลัด</b> <span><kbd>Tab</kbd>/<kbd>Shift+Tab</kbd> ช่องถัดไป/ก่อนหน้า</span> <span><kbd>↑</kbd><kbd>↓</kbd> ช่องบน/ล่าง</span> <span><kbd>←</kbd><kbd>→</kbd> ย้ายช่องที่ขอบข้อความ</span> <span><kbd>Enter</kbd> ลงแถวล่าง (แถวสุดท้ายเพิ่มแถวใหม่)</span> <span><kbd>Shift+Enter</kbd> ขึ้นบรรทัดใหม่ (ช่องหลายบรรทัด)</span> <span><kbd>P</kbd>/<kbd>F</kbd>/<kbd>-</kbd> ใส่ผล Pass/Fail แล้วไปช่องถัดไป</span> <span><kbd>Space</kbd> ติ๊ก ☐ ในใบขอตรวจ</span> <span><kbd>Delete</kbd> ล้างช่อง</span> <span><kbd>Ctrl+D</kbd> คัดลอกจากแถวบน</span> <span><kbd>Ctrl+Delete</kbd> ลบแถว (ที่ช่อง Location = ลบทั้งกลุ่ม)</span> <span><kbd>Ctrl+Shift+Enter</kbd> เริ่มกลุ่มใหม่</span> <span><kbd>Ctrl+Z</kbd> ย้อนคำสั่งแถวล่าสุด</span> <span><b>เลือกหลายช่อง:</b> ลากเมาส์ / <kbd>Shift</kbd>+คลิก = เลือกเป็นช่วง · <kbd>Ctrl</kbd>+คลิก = เลือกทีละช่อง แล้วกด <kbd>Delete</kbd> ล้าง · <kbd>P</kbd>/<kbd>F</kbd>/<kbd>-</kbd> ใส่ผลทั้งหมด · <kbd>Ctrl+Enter</kbd> เติมค่าเดียวกัน · <kbd>Ctrl+D</kbd> คัดลอกค่าบนสุดลงมา · <kbd>Esc</kbd> ยกเลิก</span> <span><kbd>Ctrl+M</kbd> รวมช่องที่เลือกในคอลัมน์เดียวกัน (กดที่ช่องที่รวมแล้ว = ยกเลิกรวม) · ชี้ที่แถวในฟอร์ม กด <b>+</b> แทรกแถว / <b>−</b> ลบแถว · ลากรูปในหน้ารูปถ่ายไปวางบนอีกรูปเพื่อสลับ</span> <span><kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> คัดลอก/วางหลายช่อง — วางตารางจาก Excel ได้ (วางเริ่มที่ช่องที่อยู่ เพิ่มแถวให้เอง)</span> <span><b>ลากจุดส้มมุมขวาล่างของช่อง</b> ลงเพื่อรันเลข (กด Ctrl ค้างตอนปล่อย = คัดลอกค่าเดิม)</span> <span><b>คลิกขวาที่ช่อง</b> = เมนู (รวมช่อง / แทรก-ลบแถว / ล้างช่อง)</span></div><div id="pvx"><div class="paper" id="paper" aria-live="polite"></div><div id="flow"></div><div id="photos"></div></div></section>
+<section class="pv"><div class="ftool no-print"><div class="tl"><select id="ftype" aria-label="เลือกฟอร์ม"></select><span class="ftdoc"><span id="docno_view"></span><button class="btn" id="gendocno" title="สร้างเลขที่อัตโนมัติ">สร้างเลข</button></span><button class="btn pri" id="savestatus" title="บันทึก/อัปเดตสถานะเอกสารนี้">บันทึก</button><span class="hint" id="fit"></span></div><div class="ftmsg"><span class="hint" id="syncst"></span><span class="hint" id="savestatusmsg"></span><span class="hint" id="docnummsg"></span></div><div class="tr"><button class="btn" id="prt">พิมพ์ / PDF</button><button type="button" class="btn" id="kbtoggle" aria-controls="kbhelp" aria-label="ปุ่มลัด" title="แสดง/ซ่อนปุ่มลัด">⌨</button><span class="fzc" title="ขนาดตัวอักษรในฟอร์ม (มีผลตอนพิมพ์ด้วย)">ตัวอักษร <button class="btn" id="fzm" aria-label="ลดขนาดตัวอักษร">A−</button><button class="btn" id="fzr" title="กลับเป็น 100%"><span id="fzv">100%</span></button><button class="btn" id="fzp" aria-label="เพิ่มขนาดตัวอักษร">A+</button></span><details id="ftmore"><summary class="btn" title="เมนูเพิ่มเติม">…</summary><div class="ftmenu"><button class="btn" id="nxt">ฉบับถัดไป</button><button class="btn" id="clr">ล้างฟอร์มนี้</button><button type="button" class="btn" id="edtoggle" aria-controls="ed" title="ซ่อน/แสดงแถบกรอกข้อมูลด้านซ้าย">◀ ซ่อนแถบซ้าย</button></div></details></div></div><div id="kbhint" class="no-print" role="note"><span id="kbhinttxt"></span><button type="button" class="kbx" aria-label="ซ่อนแถบปุ่มลัด" title="ซ่อน">✕</button></div><div id="kbhelp" class="no-print" aria-label="ปุ่มลัด"><b>ปุ่มลัด</b> <span><kbd>Tab</kbd>/<kbd>Shift+Tab</kbd> ช่องถัดไป/ก่อนหน้า</span> <span><kbd>↑</kbd><kbd>↓</kbd> ช่องบน/ล่าง</span> <span><kbd>←</kbd><kbd>→</kbd> ย้ายช่องที่ขอบข้อความ</span> <span><kbd>Enter</kbd> ลงแถวล่าง (แถวสุดท้ายเพิ่มแถวใหม่)</span> <span><kbd>Shift+Enter</kbd> ขึ้นบรรทัดใหม่ (ช่องหลายบรรทัด)</span> <span><kbd>P</kbd>/<kbd>F</kbd>/<kbd>-</kbd> ใส่ผล Pass/Fail แล้วไปช่องถัดไป</span> <span><kbd>Space</kbd> ติ๊ก ☐ ในใบขอตรวจ</span> <span><kbd>Delete</kbd> ล้างช่อง</span> <span><kbd>Ctrl+D</kbd> คัดลอกจากแถวบน</span> <span><kbd>Ctrl+Delete</kbd> ลบแถว (ที่ช่อง Location = ลบทั้งกลุ่ม)</span> <span><kbd>Ctrl+Shift+Enter</kbd> เริ่มกลุ่มใหม่</span> <span><kbd>Ctrl+Z</kbd> ย้อนคำสั่งแถวล่าสุด</span> <span><b>เลือกหลายช่อง:</b> ลากเมาส์ / <kbd>Shift</kbd>+คลิก = เลือกเป็นช่วง · <kbd>Ctrl</kbd>+คลิก = เลือกทีละช่อง แล้วกด <kbd>Delete</kbd> ล้าง · <kbd>P</kbd>/<kbd>F</kbd>/<kbd>-</kbd> ใส่ผลทั้งหมด · <kbd>Ctrl+Enter</kbd> เติมค่าเดียวกัน · <kbd>Ctrl+D</kbd> คัดลอกค่าบนสุดลงมา · <kbd>Esc</kbd> ยกเลิก</span> <span><kbd>Ctrl+M</kbd> รวมช่องที่เลือกในคอลัมน์เดียวกัน (กดที่ช่องที่รวมแล้ว = ยกเลิกรวม) · ชี้ที่แถวในฟอร์ม กด <b>+</b> แทรกแถว / <b>−</b> ลบแถว · ลากรูปในหน้ารูปถ่ายไปวางบนอีกรูปเพื่อสลับ</span> <span><kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> คัดลอก/วางหลายช่อง — วางตารางจาก Excel ได้ (วางเริ่มที่ช่องที่อยู่ เพิ่มแถวให้เอง)</span> <span><b>ลากจุดส้มมุมขวาล่างของช่อง</b> ลงเพื่อรันเลข (กด Ctrl ค้างตอนปล่อย = คัดลอกค่าเดิม)</span> <span><b>คลิกขวาที่ช่อง</b> = เมนู (รวมช่อง / แทรก-ลบแถว / ล้างช่อง)</span></div><div id="pvx"><div class="paper" id="paper" aria-live="polite"></div><div id="flow"></div><div id="photos"></div></div></section>
 </main>
 <section class="logpage no-print" id="logpage">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:4px 0 14px">สถานะเอกสาร</h2><span><button class="btn" id="exportcsv">Export เป็น Excel (.csv)</button> <span class="hint" id="exportmsg"></span></span></div>
@@ -450,13 +451,23 @@ let no;
 if(MODE==='rfi'){no=S.rfi.rfpno}else{no=TD().docno}
 no=String(no||'').trim();
 const backToForm=()=>{if(curView()!=='form')setView('form')};
-if(!no){backToForm();alert('กรุณาใส่ '+(MODE==='rfi'?'RFP No.':'เลขที่เอกสาร')+' ก่อน จึงจะพิมพ์/บันทึก PDF ได้');return}
+const doPrint=()=>{
 /* fire the status save in the background WITHOUT awaiting it: window.print() must run
-   synchronously inside this click handler, or some browsers silently drop it once the
+   synchronously inside this click handler (when the number was empty it runs right after the async number generation instead, which Chrome allows), or some browsers silently drop it once the
    "user gesture" window expires while an await (e.g. a cloud DB round-trip) is pending */
 syncNow();saveCurrentDocStatus().catch(()=>{});
 backToForm();
-try{window.print()}catch(e){alert('เบราว์เซอร์บล็อกการพิมพ์จากหน้านี้ ('+e.message+') ลองกด Ctrl+P หรือ Cmd+P แทน หรือเปิดลิงก์นี้เป็นแท็บเต็มแล้วลองใหม่')}});
+try{window.print()}catch(e){alert('เบราว์เซอร์บล็อกการพิมพ์จากหน้านี้ ('+e.message+') ลองกด Ctrl+P หรือ Cmd+P แทน หรือเปิดลิงก์นี้เป็นแท็บเต็มแล้วลองใหม่')}};
+if(!no){backToForm();/* empty number: generate it first (same path as #gendocno); nothing is printed/saved if that fails */
+  if(roBlock('savestatusmsg')){alert('กรุณาใส่ '+(MODE==='rfi'?'RFP No.':'เลขที่เอกสาร')+' ก่อน จึงจะพิมพ์/บันทึก PDF ได้');return}
+  if(PRTGEN)return;PRTGEN=1;const k0=MODE;
+  genDocNo().then(ok=>ok&&MODE===k0).finally(()=>{PRTGEN=0}).then(ok=>{
+    if(MODE!==k0)return;/* the form was switched while the number was generated: nothing to print or complain about here */
+    if(!ok){alert('กรุณาใส่ '+(MODE==='rfi'?'RFP No.':'เลขที่เอกสาร')+' ก่อน จึงจะพิมพ์/บันทึก PDF ได้');return}
+    /* touch devices (iPad Safari) drop a window.print() that comes after an async wait: ask for a second tap instead */
+    if(window.matchMedia&&matchMedia('(pointer:coarse)').matches){alert('ได้เลขที่ '+String(MODE==='rfi'?S.rfi.rfpno:TD().docno).trim()+' แล้ว — กด พิมพ์ / PDF อีกครั้ง');return}
+    doPrint()});return}
+doPrint()});
 $('#nxt').addEventListener('click',()=>{syncNow();const m=String(S.rfi.rfpno||'').match(/^(.*?)(\d+)$/);PH=[];savePH();S.rfi=Object.assign(D(),{rfpno:m?m[1]+String(+m[2]+1).padStart(m[2].length,'0'):S.rfi.rfpno||''});save();draw()});
 $('#clr').addEventListener('click',e=>{const b=e.target;if(!armed){armed=1;b.textContent='กดอีกครั้งเพื่อยืนยัน';b.classList.add('danger');setTimeout(()=>{armed=0;b.textContent='ล้างฟอร์มนี้';b.classList.remove('danger')},3000);return}
 armed=0;b.textContent='ล้างฟอร์มนี้';b.classList.remove('danger');{const fm=$('#ftmore');if(fm){fm.open=false;const sm=fm.querySelector('summary');if(sm)sm.focus()}}
@@ -1252,11 +1263,45 @@ async function upsertLog(kind,no,title,status,extra){
   else{row=Object.assign({id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),kind,no,title:title||'',project:S.profile.name||'',projectId:pid,date:today(),status:status||STATUSES[1],note:'',createdAt:now,updatedAt:now,enteredName:myDisplayName()},extra||{});LOG.unshift(row)}
   saveLog();return row
 }
+/* generate (and fill in) the document number of the current form; resolves true on success, false on failure
+   (message shown in #docnummsg). Used by #gendocno and by save / print when the number is empty. */
+let GENP=null,GENKIND='',PRTGEN=0;
+function genDocNo(){/* single in-flight guard: concurrent callers share one pending number (no second counter value is burnt) */
+  if(GENP)return GENKIND===MODE?GENP:Promise.resolve(false);
+  GENKIND=MODE;const p=genDocNo1().finally(()=>{GENP=null});GENP=p;return p}
+function genDocNo1(){
+  const btn=$('#gendocno'),msg=$('#docnummsg');if(btn)btn.disabled=true;if(msg)msg.textContent='กำลังสร้างเลขที่...';
+  const kind=MODE;
+  return nextDocNumber(kind).then(r=>{
+    if(btn)btn.disabled=false;
+    if(MODE!==kind){/* the form changed while waiting: keep the number (it was counted) in its own form, if still empty; never touch the current one */
+      if(kind==='rfi'){if(!String(S.rfi.rfpno||'').trim())S.rfi.rfpno=r.no}else{S.t=S.t||{};const o=S.t[kind]||(S.t[kind]=newD(kind));if(!String(o.docno||'').trim())o.docno=r.no}
+      BASEDOC[kind]=r.no;save();const m3=$('#docnummsg');if(m3)m3.textContent='';return false}
+    if(MODE==='rfi'){S.rfi.rfpno=r.no}else{TD().docno=r.no}
+    BASEDOC[kind]=r.no;
+    save();draw();
+    const m2=$('#docnummsg');if(m2)m2.textContent=r.shared?'สร้างเลขที่ไม่ซ้ำกันทั้งทีมแล้ว: '+r.no:'สร้างเลขที่แล้ว: '+r.no+' (ยังไม่การันตีไม่ซ้ำข้ามเครื่อง ต้องแชร์ลิงก์นี้ให้ทีมก่อนถึงจะกันชนกันทั้งทีมได้)';
+    return true
+  }).catch(err=>{if(btn)btn.disabled=false;const m2=$('#docnummsg')||msg;if(!m2)return false;
+    if(BACKEND!=='gdb'){m2.textContent='สร้างเลขที่ไม่สำเร็จ ลองใหม่อีกครั้ง';return false}
+    /* gdb: the doc number field is left as it was */
+    const c=err&&err.code;
+    if(c==='OFFLINE'){m2.textContent='สร้างเลขที่ไม่สำเร็จ — เชื่อมต่อระบบไม่ได้ ';const rb=document.createElement('button');rb.type='button';rb.className='btn';rb.dataset.genretry='1';rb.textContent='ลองอีกครั้ง';m2.appendChild(rb);return false}
+    if(c==='AUTH'){m2.textContent='สร้างเลขที่ไม่สำเร็จ — กรุณาเข้าสู่ระบบใหม่ที่แถบ "เข้าสู่ระบบอีกครั้ง" ด้านบนก่อน แล้วกดสร้างเลขที่อีกครั้ง';if(GME)gdbBar(true);return false}
+    m2.textContent='สร้างเลขที่ไม่สำเร็จ: '+((err&&err.message)||c||'เกิดข้อผิดพลาด');return false
+  })
+}
 async function saveCurrentDocStatus(){
   if(roBlock('savestatusmsg'))return;
   const msg=$('#savestatusmsg'),btn=$('#savestatus');let kind=MODE,no,title,snapshot;
   if(MODE==='rfi'){no=S.rfi.rfpno;title=S.rfi.subject||'';snapshot=S.rfi}else{const D=TD();no=D.docno;title=D.title||TYPES[MODE].title;snapshot=D}
   no=String(no||'').trim();
+  if(!no){/* empty: generate it the same way as #gendocno, then carry on; if that fails nothing is saved */
+    if(GENP&&GENKIND!==MODE){if(msg){msg.textContent='กำลังสร้างเลขที่ — กดบันทึกอีกครั้ง';msg.style.color='var(--mute)'}return}
+    /* a generation of this form already running (button / double click) is awaited and shared: re-read the number, then save (upsert by key is idempotent) */
+    const ok=await genDocNo();
+    if(MODE!==kind)return;/* switched forms meanwhile: nothing to save or complain about here */
+    if(ok){no=String(MODE==='rfi'?S.rfi.rfpno:TD().docno).trim();if(MODE==='rfi'){title=S.rfi.subject||'';snapshot=S.rfi}else{snapshot=TD()}}}
   if(!no){if(msg){msg.textContent=MODE==='rfi'?'กรุณาใส่ RFP No. ก่อนบันทึกสถานะ':'กรุณาใส่เลขที่เอกสารก่อนบันทึกสถานะ';msg.style.color='#B3261E'}return}
   if(btn)btn.disabled=true;if(msg){msg.textContent='กำลังบันทึก...';msg.style.color='var(--mute)'}
   let snap;try{snap=JSON.parse(JSON.stringify(snapshot))}catch(e){snap=null}
@@ -1357,25 +1402,7 @@ async function renderLog(){
 }
 document.addEventListener('click',e=>{
 if(e.target&&e.target.id==='savestatus'){saveCurrentDocStatus();return}
-if(e.target&&e.target.id==='gendocno'){
-  const btn=e.target,msg=$('#docnummsg');btn.disabled=true;if(msg)msg.textContent='กำลังสร้างเลขที่...';
-  const kind=MODE;
-  nextDocNumber(kind).then(r=>{
-    btn.disabled=false;
-    if(MODE==='rfi'){S.rfi.rfpno=r.no}else{TD().docno=r.no}
-    BASEDOC[kind]=r.no;
-    save();draw();
-    const m2=$('#docnummsg');if(m2)m2.textContent=r.shared?'สร้างเลขที่ไม่ซ้ำกันทั้งทีมแล้ว: '+r.no:'สร้างเลขที่แล้ว: '+r.no+' (ยังไม่การันตีไม่ซ้ำข้ามเครื่อง ต้องแชร์ลิงก์นี้ให้ทีมก่อนถึงจะกันชนกันทั้งทีมได้)';
-  }).catch(err=>{btn.disabled=false;const m2=$('#docnummsg')||msg;if(!m2)return;
-    if(BACKEND!=='gdb'){m2.textContent='สร้างเลขที่ไม่สำเร็จ ลองใหม่อีกครั้ง';return}
-    /* gdb: the doc number field is left as it was */
-    const c=err&&err.code;
-    if(c==='OFFLINE'){m2.textContent='สร้างเลขที่ไม่สำเร็จ — เชื่อมต่อระบบไม่ได้ ';const rb=document.createElement('button');rb.type='button';rb.className='btn';rb.dataset.genretry='1';rb.textContent='ลองอีกครั้ง';m2.appendChild(rb);return}
-    if(c==='AUTH'){m2.textContent='สร้างเลขที่ไม่สำเร็จ — กรุณาเข้าสู่ระบบใหม่ที่แถบ "เข้าสู่ระบบอีกครั้ง" ด้านบนก่อน แล้วกดสร้างเลขที่อีกครั้ง';if(GME)gdbBar(true);return}
-    m2.textContent='สร้างเลขที่ไม่สำเร็จ: '+((err&&err.message)||c||'เกิดข้อผิดพลาด');
-  });
-  return;
-}
+if(e.target&&e.target.id==='gendocno'){genDocNo();return}
 if(e.target&&e.target.id==='exportcsv'){exportLogCsv();return}
 if(e.target&&e.target.id==='lg_add'){
   const g=id=>document.getElementById(id),msg=g('logaddmsg'),no=g('lg_no').value.trim(),btn=g('lg_add');
@@ -1862,6 +1889,15 @@ document.addEventListener('keydown',e=>{if(SEL.size<2||e.isComposing||CM.style.d
   if(act.dataset&&act.dataset.pf&&!e.ctrlKey&&!e.altKey&&!e.metaKey){const v=(k==='p'||k==='P'||cd==='KeyP')?'P':(k==='f'||k==='F'||cd==='KeyF')?'F':(k==='-'||cd==='Minus')?'-':null;
     if(v){e.preventDefault();e.stopPropagation();selApply(()=>SEL.forEach(x=>{if(x.startsWith('pf|'))selSet(x,v)}));return}}
   if(['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter'].includes(k))selClear()},true);
+/* shortcut hint bar (#kbhint): text follows the focused cell type; ✕ hides it, remembered per device */
+(()=>{const GEN='Tab ช่องถัดไป · Enter แถวถัดไป · Ctrl+Z ย้อน · ⌨ ดูทั้งหมด',RES='P ผ่าน · F ไม่ผ่าน · - ไม่มี · Enter แถวถัดไป',VAL='Enter แถวถัดไป · Ctrl+D เหมือนแถวบน · Ctrl+V วางจาก Excel',CHK='Space ติ๊ก';
+function off(){try{return localStorage.getItem('kbhint-off')==='1'}catch(_){return false}}
+function paint(el){const t=$('#kbhinttxt');if(!t)return;let s=GEN;const c=el&&el.closest&&el.closest('#paper,#flow')&&el.closest('[data-pf],[data-tg],[data-tr],[data-e]');
+  if(c){const d=c.dataset;s=d.pf!=null?RES:(d.tg!=null||d.tr!=null)?CHK:/^(r|i):/.test(d.e||'')?VAL:GEN}t.textContent=s}
+function apply(){document.body.classList.toggle('kbhintoff',off())}
+document.addEventListener('focusin',e=>paint(e.target));document.addEventListener('focusout',()=>setTimeout(()=>paint(document.activeElement),0));
+document.addEventListener('click',e=>{if(!(e.target.closest&&e.target.closest('#kbhint .kbx')))return;try{localStorage.setItem('kbhint-off','1')}catch(_){}apply()});
+apply();paint(null)})();
 /* show / hide the shortcut bar (remembered per browser) */
 function kbHelpHidden(){try{return localStorage.getItem('mep-kbhelp-hide')!=='0'}catch(_){return true}}/* default hidden; '0' = the user chose to show it */
 function kbHelpApply(){const h=kbHelpHidden();document.body.classList.toggle('kbhide',h);const b=$('#kbtoggle');if(b)b.setAttribute('aria-expanded',String(!h))}

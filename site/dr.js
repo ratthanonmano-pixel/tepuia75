@@ -372,10 +372,10 @@
     var I = function (k, label, type, extra) { return '<label class="f"><span>' + label + '</span><input data-f="' + k + '" type="' + type + '" value="' + esc(F[k]) + '"' + (extra || '') + '></label>'; };
     var R = S.reorder, areas = R ? (R.order = mergeOrder(R.order, c.areas)) : c.areas;
     var grid = areas.length
-      ? '<div class="gridwrap"><table class="drg' + (R ? ' reorder' : '') + '"><tr><th>พื้นที่</th>' + c.tasks.map(function (t) { return '<th>' + esc(t) + '</th>'; }).join('') + '</tr>' +
+      ? '<div class="gridwrap"><table class="drg' + (R ? ' reorder' : '') + '"><tr><th>พื้นที่</th>' + c.tasks.map(function (t) { return '<th>' + (R ? esc(t) : '<button type="button" class="fillh" data-fillcol="' + esc(t) + '" aria-haspopup="true" title="กรอกทั้งคอลัมน์">' + esc(t) + '</button>') + '</th>'; }).join('') + '</tr>' +
         areas.map(function (a) {
           var own = DRC.areaTasksOf(c, a);
-          return '<tr data-area="' + esc(a) + '"><td class="area">' + (R ? '<button type="button" class="drh" data-drh="' + esc(a) + '" aria-label="ลากเพื่อย้าย ' + esc(a) + '">≡</button>' : '') + esc(a) + '</td>' +
+          return '<tr data-area="' + esc(a) + '"><td class="area">' + (R ? '<button type="button" class="drh" data-drh="' + esc(a) + '" aria-label="ลากเพื่อย้าย ' + esc(a) + '">≡</button>' : '<button type="button" class="fillh" data-fillrow="' + esc(a) + '" aria-haspopup="true" title="กรอกทั้งแถว">' + esc(a) + '</button>') + (R ? esc(a) : '') + '</td>' +
             c.tasks.map(function (t) { var k = pk(a, t); return own.indexOf(t) < 0 ? NA_TD : cellHtml(k, F.prog[k] || '', pp[k], !!R); }).join('') + '</tr>';
         }).join('') + '</table></div>'
       : '<p class="hint">ยังไม่มีรายชื่อพื้นที่ของระบบนี้ — ตั้งค่าในแท็บ “ตั้งค่า”</p>';
@@ -567,6 +567,57 @@
     td.querySelector('.prev').innerHTML = prevHtml(v, pv);
     var q = td.querySelector('.quick');
     if (q) q.querySelectorAll('button').forEach(function (b) { b.classList.toggle('cur', b.dataset.q === String(v).trim()); });
+  }
+  /** row/column fill: every editable cell of an area (or task) gets v ('' clears) as ONE edit */
+  function fillKeys(kind, name) {
+    var c = cfgOf(S.sys);
+    if (kind === 'row') return DRC.areaTasksOf(c, name).map(function (t) { return pk(name, t); });
+    return c.areas.filter(function (a) { return DRC.areaTasksOf(c, a).indexOf(name) >= 0; }).map(function (a) { return pk(a, name); });
+  }
+  /** v: one value for every key, or a {key: value} map (undo). Returns the previous values of the keys that changed
+   *  (null when nothing changed: no edit, no toast). */
+  function fillCells(keys, v) {
+    if (!S.form || S.reorder) return null;
+    var prev = {}, n = 0;
+    keys.forEach(function (k) {
+      var nv = (typeof v === 'object' && v) ? (v[k] || '') : v, ov = S.form.prog[k] || '';
+      if (String(nv) === String(ov)) return;
+      prev[k] = ov; n++;
+      var inp = document.querySelector('[data-f="p:' + k.replace(/"/g, '\\"') + '"]'); if (inp) inp.value = nv;
+      if (has(nv)) S.form.prog[k] = nv; else delete S.form.prog[k];
+    });
+    if (!n) return null;
+    edited();
+    Object.keys(prev).forEach(paintCell);
+    return prev;
+  }
+  var FILLUNDO = null;
+  function closeFillUndo() { if (FILLUNDO) { clearTimeout(FILLUNDO.t); if (FILLUNDO.el.parentNode) FILLUNDO.el.remove(); FILLUNDO = null; } }
+  /** after a fill: a toast with ย้อนกลับ restoring exactly those keys (one edit) for ~8 s */
+  function showFillUndo(prev) {
+    closeFillUndo();
+    var n = Object.keys(prev).length, el = document.createElement('div');
+    el.id = 'fillundo'; el.className = 'fillundo'; el.setAttribute('role', 'status');
+    el.innerHTML = '<span>กรอก ' + n + ' ช่องแล้ว · </span><button type="button" data-fillundo="1">ย้อนกลับ</button>';
+    document.body.appendChild(el);
+    FILLUNDO = { el: el, prev: prev, form: S.form, t: setTimeout(closeFillUndo, 8000) };
+  }
+  function doFillUndo() {
+    var u = FILLUNDO; closeFillUndo();
+    if (u && u.form === S.form) fillCells(Object.keys(u.prev), u.prev);
+  }
+  function closeFill() { var m = document.getElementById('fillmenu'); if (m) m.remove(); }
+  document.addEventListener('scroll', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('gridwrap')) closeFill(); }, true);
+  window.addEventListener('resize', closeFill);
+  function openFill(btn, kind, name) {
+    closeFill(); closeQuick();
+    var m = document.createElement('div'); m.id = 'fillmenu'; m.className = 'fillmenu'; m.setAttribute('role', 'menu');
+    m.dataset.kind = kind; m.dataset.name = name;
+    m.innerHTML = QUICK.concat(['']).map(function (q) { return '<button type="button" role="menuitem" data-fv="' + q + '">' + (q === '' ? 'ล้าง' : q) + '</button>'; }).join('');
+    var r = btn.getBoundingClientRect();
+    m.style.left = Math.max(4, Math.round(r.left + window.scrollX)) + 'px'; m.style.top = Math.round(r.bottom + window.scrollY + 2) + 'px';
+    document.body.appendChild(m);
+    m.tabIndex = -1; m.focus();   // never the first value: Enter must not apply one straight away
   }
   function closeQuick() {
     S.activeCell = null;
@@ -1598,6 +1649,7 @@
       try { h.setPointerCapture(e.pointerId); } catch (x) {}
       return;
     }
+    if (!(e.target.closest && e.target.closest('#fillmenu, [data-fillrow], [data-fillcol]'))) closeFill();
     if (e.target.closest && e.target.closest('.quick')) { e.preventDefault(); return; }   // keep the cell focused
     if (!(e.target.closest && e.target.closest('td.cell'))) closeQuick();
   });
@@ -1628,6 +1680,21 @@
     if (b.id === 'sys_add') { S.addingSys = true; renderChips(); var i = $('#sys_name'); if (i) i.focus(); return; }
     if (b.id === 'sys_add_x') { S.addingSys = false; S.newSys = ''; renderChips(); return; }
     if (b.id === 'sys_add_ok') { addSystem(); return; }
+    if (d.fillrow !== undefined || d.fillcol !== undefined) {
+      if (S.reorder) return;
+      if (d.fillrow !== undefined) openFill(b, 'row', d.fillrow); else openFill(b, 'col', d.fillcol);
+      return;
+    }
+    if (d.fv !== undefined && b.closest('#fillmenu')) {
+      var fm = b.closest('#fillmenu');
+      var fp = fillCells(fillKeys(fm.dataset.kind, fm.dataset.name), d.fv); closeFill();
+      if (fp) showFillUndo(fp);
+      return;
+    }
+    if (d.fillundo !== undefined) {
+      doFillUndo();
+      return;
+    }
     if (d.q !== undefined) {
       var td = b.closest('td.cell'); if (!td || !S.form) return;
       var k = td.dataset.cell; td.querySelector('input').value = d.q; setProg(k, d.q);
@@ -1697,7 +1764,54 @@
     if (d.ovsys !== undefined) { var os = d.ovsys; switchTo(function () { S.sys = os; S.ovAll = false; lsSet('dr-sys:' + S.pid, os); S.cfgDraft = null; resetPlan(); S.newIss = { text: '', owner: '' }; S.issOpen = false; openReport(today()); }); return; }
     if (d.ovopen) { var od = d.ovopen; switchTo(function () { S.tab = 'today'; openReport(od); window.scrollTo(0, 0); }); return; }
   });
+  /** the editable cell inputs of the % grid as a matrix [row][col] (null for a masked cell) */
+  function gridMatrix() {
+    return [].slice.call(document.querySelectorAll('table.drg:not(.ovt) tr[data-area]')).map(function (tr) {
+      return [].slice.call(tr.children).slice(1).map(function (td) { var i = td.querySelector && td.querySelector('input[data-f^="p:"]'); return i && !i.disabled ? i : null; });
+    });
+  }
+  function gridGo(input, dir) {
+    var M = gridMatrix(), r = -1, c = -1, x, y;
+    M.forEach(function (row, i) { row.forEach(function (el, j) { if (el === input) { r = i; c = j; } }); });
+    if (r < 0) return false;
+    var tgt = null;
+    if (dir === 'down') {
+      for (y = r + 1; y < M.length && !tgt; y++) if (M[y][c]) tgt = M[y][c];
+      for (x = c + 1; x < M[0].length && !tgt; x++) for (y = 0; y < M.length && !tgt; y++) if (M[y][x]) tgt = M[y][x];
+    } else if (dir === 'up') {
+      for (y = r - 1; y >= 0 && !tgt; y--) if (M[y][c]) tgt = M[y][c];
+    } else if (dir === 'right') {
+      for (x = c + 1; x < M[r].length && !tgt; x++) if (M[r][x]) tgt = M[r][x];
+    } else {
+      for (x = c - 1; x >= 0 && !tgt; x--) if (M[r][x]) tgt = M[r][x];
+    }
+    if (!tgt) return false;
+    tgt.focus(); JUST = tgt; try { tgt.select(); } catch (x2) {}
+    return true;
+  }
+  var JUST = null;                                        // a grid cell just entered: typing replaces its value
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (t && t.dataset && t.dataset.f && t.dataset.f.indexOf('p:') === 0) { JUST = t; if (window.matchMedia && matchMedia('(pointer:fine)').matches) { try { t.select(); } catch (x) {} } } else JUST = null;
+  });
+  document.addEventListener('mouseup', function (e) { if (JUST && e.target === JUST) { e.preventDefault(); } });
+  document.addEventListener('input', function (e) { if (e.target === JUST) JUST = null; }, true);
   document.addEventListener('keydown', function (e) {
+    var gt = e.target, gf = gt && gt.dataset && gt.dataset.f;
+    if (e.key === 'Escape' && document.getElementById('fillmenu')) { closeFill(); return; }
+    if (gf && gf.indexOf('p:') === 0 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      var dir = null, atStart = gt.selectionStart === 0 && gt.selectionEnd === 0, atEnd = gt.selectionStart === gt.value.length && gt.selectionEnd === gt.value.length, was = JUST === gt;
+      if (e.key === 'Enter' || e.key === 'ArrowDown') dir = 'down';
+      else if (e.key === 'ArrowUp') dir = 'up';
+      else if (e.key === 'ArrowRight' && !e.shiftKey && (atEnd || was)) dir = 'right';
+      else if (e.key === 'ArrowLeft' && !e.shiftKey && (atStart || was)) dir = 'left';
+      else if (e.key === 'Tab') dir = e.shiftKey ? 'left' : 'right';
+      if (dir) {
+        if (gridGo(gt, dir)) e.preventDefault();
+        else if (e.key === 'Enter') e.preventDefault();
+        return;
+      }
+    }
     if (e.key === 'Escape' && SH) { closeShare(); return; }
     if (e.key === 'Enter' && e.target && e.target.id === 'sys_name') { e.preventDefault(); addSystem(); }
     if (e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.f === 'pl:ren') { e.preventDefault(); renamePlan(); }

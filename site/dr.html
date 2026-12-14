@@ -60,6 +60,13 @@ th{color:var(--acc);font-weight:600;font-size:14px}
 .drg td.area{font-weight:700;white-space:nowrap}
 .drg td.cell{position:relative;min-width:130px}
 .drg td.cell.stall{background:rgba(224,154,76,.20)}
+.drg th .fillh,.drg td.area .fillh{font:inherit;color:inherit;background:none;border:0;padding:0 2px;cursor:pointer;text-decoration:underline dotted;min-height:var(--t);min-width:var(--t)}
+.drg th .fillh{font-weight:600}
+.fillmenu{position:absolute;z-index:40;display:flex;gap:4px;padding:6px;background:var(--panel);border:1px solid var(--acc2);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.fillundo{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:6px;padding:8px 14px;background:var(--panel);border:1px solid var(--acc2);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.45);color:var(--ink)}
+.fillundo button{font:inherit;min-height:var(--t);padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+.fillmenu:focus{outline:none}
+.fillmenu button{font:inherit;font-size:15px;min-width:var(--t);min-height:var(--t);padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
 .drg td.cell input{text-align:center;font-size:17px}
 .drg td.na{text-align:center;vertical-align:middle;color:var(--mute);height:calc(var(--t) + 15px)}
 .ovt td.na{height:auto}
@@ -193,8 +200,8 @@ h3 #iss_open,h3 #dr_reorder{margin-left:10px;padding:6px 14px;font-size:14.5px;v
   .frow-date{grid-template-columns:minmax(0,260px)}
   .dr-side .frow-lab{grid-template-columns:1fr 1fr}
   .dr-side .two{grid-template-columns:1fr}
-  .dr-main .drg{width:auto}
-  .dr-main .drg td.cell{min-width:136px;width:136px}
+  .dr-main .drg:not(.ovt){width:100%}
+  .dr-main .drg td.cell{min-width:96px}
   /* ปัญหาค้างในคอลัมน์ขวา: รายการสั้น #n ข้อความ / ผู้รับผิดชอบ · เปิดเมื่อ · N วัน [ปิดเรื่อง] (ตารางเดิม ใช้ช่องและปุ่มเดิม) */
   .dr-side table.iss,.dr-side table.iss tbody{display:block}
   .dr-side table.iss tr.ihead{display:none}
