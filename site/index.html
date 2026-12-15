@@ -33,6 +33,7 @@ nav svg{width:34px;height:34px;color:var(--acc);margin-bottom:8px;flex:none}
 nav b{font-size:22px;font-weight:700;line-height:1.25}
 nav a div{display:flex;flex-direction:column;gap:4px}
 @media(max-width:900px){nav{grid-template-columns:minmax(0,520px)}nav a{min-height:0;flex-direction:row;align-items:center;gap:18px;padding:22px}nav svg{margin:0}nav a div{gap:2px}}
+#who{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);right:16px;z-index:5}
 @media(prefers-reduced-motion:reduce){nav a{transition:none}}
 </style>
 </head>
@@ -52,5 +53,14 @@ nav a div{display:flex;flex-direction:column;gap:4px}
   <a href="plan.html" id="go_plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h6M3.5 12h10M3.5 19h7"/><rect x="11" y="3" width="9.5" height="4" rx="1"/><rect x="8" y="10" width="9" height="4" rx="1"/><rect x="13" y="17" width="7.5" height="4" rx="1"/></svg>
     <div><b>แผนงาน</b></div></a>
 </nav>
+<span id="who"></span>
+<script src="config.js"></script>
+<script src="gdb.js"></script>
+<script src="usermenu.js"></script>
+<script>
+/* signed in on another page (kept sign-in): show the name + sign-out here too; the home page never prompts */
+USERMENU.mount(document.getElementById('who'),{afterSignOut:function(){}});
+USERMENU.start(window.TEPUIA_CONFIG);
+</script>
 </body>
 </html>

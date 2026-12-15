@@ -260,7 +260,6 @@
       S.projects.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === S.pid ? ' selected' : '') + '>' + esc(p.name || p.id) + '</option>'; }).join('');
     if (sel.innerHTML !== opts) sel.innerHTML = opts;
     sel.value = S.pid;
-    $('#who').textContent = S.me ? S.me.name + (S.me.admin ? ' · ผู้ดูแล' : '') : '';
   }
   function empty(box, t) { box.dataset.k = ''; box.innerHTML = '<p class="empty">' + t + '</p>'; }
   function tb(id, label, extra) { return '<button type="button" class="btn" id="' + id + '"' + (extra || '') + '>' + label + '</button>'; }
@@ -1170,6 +1169,10 @@
       return;
     }
     DB = GDB.db();
+    USERMENU.mount($('#who'), {   // name + sign-out: unsent edits are pushed first; else the confirm prompt
+      beforeSignOut: async function () { if (S.dirty || S.saving) await flush(); return !(S.dirty || S.saving); },
+      afterSignOut: function () { leaving = true; location.reload(); }
+    });
     $('#homelink').addEventListener('click', function (e) {   // หน้าแรก: save pending edits first
       if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   // new tab / window: this page stays open
       e.preventDefault(); leaveTo(this.getAttribute('href'));

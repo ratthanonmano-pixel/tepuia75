@@ -357,6 +357,7 @@
       return;
     }
     DB = GDB.db();
+    USERMENU.mount($('#who'));   // name + sign-out (nothing to send from this page)
     S.net = GDB.status() === 'offline' ? 'offline' : 'ok';
     GDB.onStatus(function (st) { S.net = st === 'offline' ? 'offline' : 'ok'; if (S.me) paintErr(); });
     gate(true);

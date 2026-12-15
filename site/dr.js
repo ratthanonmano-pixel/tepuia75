@@ -312,7 +312,6 @@
       (S.projLoaded ? '<option value="__new">+ สร้างโปรเจกต์ใหม่…</option>' : '');
     if (sel.innerHTML !== opts) sel.innerHTML = opts;
     sel.value = S.pid;
-    $('#who').textContent = S.me ? S.me.name + (S.me.admin ? ' · ผู้ดูแล' : '') : '';
   }
   function renderChips() {
     var box = $('#chips');
@@ -1872,6 +1871,10 @@
       return;
     }
     DB = GDB.db();
+    USERMENU.mount($('#who'), {   // name + sign-out: unsent edits are pushed first; else the confirm prompt
+      beforeSignOut: async function () { if (S.dirty || S.saving) await flush(); return !(S.dirty || S.saving); },
+      afterSignOut: function () { leaving = true; location.reload(); }
+    });
     $('#dashlink').hidden = false;                      // the meeting dashboard (gdb mode only, like this page)
     ['#dashlink', '#homelink'].forEach(function (sel) {  // the Dashboard and หน้าแรก links: save pending edits first
       $(sel).addEventListener('click', function (e) {

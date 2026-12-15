@@ -38,6 +38,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;fl
 h1{margin:0;font-size:19px;font-weight:700}
 .btn{font:inherit;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:7px 14px;border-radius:8px;cursor:pointer;transition:filter .15s,box-shadow .15s,transform .05s}
 .btn:hover{filter:brightness(.97);box-shadow:var(--shadow)}
+.btn:disabled{opacity:.5;cursor:not-allowed;filter:none;box-shadow:none;transform:none}
 .btn:active{transform:translateY(1px)}
 .btn.pri{background:linear-gradient(180deg,var(--acc2),var(--acc));color:var(--accink);border-color:var(--acc);font-weight:600;box-shadow:0 1px 4px rgba(120,70,20,.3)}
 .btn.pri:hover{filter:brightness(1.05);box-shadow:0 2px 8px rgba(120,70,20,.4)}
@@ -95,7 +96,8 @@ fieldset legend{font-size:13px;font-weight:700;padding:0 4px}
 .sigs{display:flex;gap:60px;margin-top:22px;text-align:center}
 .sigs>div{flex:1}
 .sigs .line{border-bottom:1px solid #111;height:30px;margin-bottom:4px}
-.ph{background:#FDF0D5;color:#8A4B00;padding:0 3px;border-radius:2px}#photos .paper{margin-top:16px;height:297mm;overflow:hidden}.pp-h{display:flex;justify-content:space-between;align-items:center;gap:8px;height:20mm}.pp-h>div{width:28%;height:100%;display:flex;align-items:center}.pp-h>div:last-child{justify-content:flex-end}.pp-h img{max-width:100%;max-height:100%;object-fit:contain}.pp-h>.pp-t{width:44%;justify-content:center;text-align:center;font-weight:700;color:#C00000;font-size:13px}.pp-p{display:flex;justify-content:space-between;font-weight:700;margin:2mm 0 4mm}.pp-p span+span{font-weight:400}.pg{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm 6mm;height:245mm}.pcell{display:flex;flex-direction:column;min-height:0}.pb{position:relative;flex:1;min-height:0;border:1px solid #111;overflow:hidden}.pb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.pc{height:6mm;text-align:center;font-size:10px;padding-top:1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.pr{display:grid;grid-template-columns:48px 1fr 24px 24px 24px;gap:4px;align-items:center;margin-top:6px;padding:3px;border-radius:6px;transition:background .15s,box-shadow .15s}.pr img{width:48px;height:36px;object-fit:cover;border-radius:3px;cursor:pointer;touch-action:manipulation;transition:transform .1s}.pr.armed{background:rgba(156,90,38,.12);box-shadow:0 0 0 2px var(--acc) inset}.pr.armed img{transform:scale(1.08)}.phpickhint{color:var(--acc);font-weight:600}
+.ph{background:#FDF0D5;color:#8A4B00;padding:0 3px;border-radius:2px}#photos .paper{margin-top:16px;height:297mm;overflow:hidden}.pp-h{display:flex;justify-content:space-between;align-items:center;gap:8px;height:20mm}.pp-h>div{width:28%;height:100%;display:flex;align-items:center}.pp-h>div:last-child{justify-content:flex-end}.pp-h img{max-width:100%;max-height:100%;object-fit:contain}.pp-h>.pp-t{width:44%;justify-content:center;text-align:center;font-weight:700;color:#C00000;font-size:13px}.pp-p{display:flex;justify-content:space-between;font-weight:700;margin:2mm 0 4mm}.pp-p span+span{font-weight:400}.pg{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm 6mm;height:245mm}.pcell{display:flex;flex-direction:column;min-height:0}.pb{position:relative;flex:1;min-height:0;border:1px solid #111;overflow:hidden}.pb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.pc{height:6mm;text-align:center;font-size:10px;padding-top:1px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.pr{display:grid;grid-template-columns:48px 1fr 24px 24px 24px;gap:4px;align-items:center;margin-top:6px;padding:3px;border-radius:6px;transition:background .15s,box-shadow .15s}.pr img{width:48px;height:36px;object-fit:cover;border-radius:3px;cursor:pointer;touch-action:manipulation;transition:transform .1s}.pr .phst{grid-column:2/-1;font-size:12px;color:var(--mute)}.pr .phst:empty{display:none}.phmiss{display:flex;align-items:center;justify-content:center;height:100%;color:#888;font-size:13px}
+.pr.armed{background:rgba(156,90,38,.12);box-shadow:0 0 0 2px var(--acc) inset}.pr.armed img{transform:scale(1.08)}.phpickhint{color:var(--acc);font-weight:600}
 #ftype{font:inherit;font-size:16px;font-weight:700;width:auto;max-width:100%;padding:6px 8px}
 body.tcm #paper{display:none}body:not(.tcm) #flow{display:none}
 .rw{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:6px}.rw input,.rw select{width:auto;flex:1 1 84px;min-width:64px;padding:5px 6px;font-size:13px}.rw input[type=number]{flex-basis:58px}.rw .x{flex:0 0 auto}.gen{margin-top:4px}
@@ -215,12 +217,17 @@ body.drlink header .soon #drbtn,body.drlink header .soon #dashbtn{min-height:44p
 header #whoami{margin-left:auto;white-space:nowrap}
 #build{display:none}#build[style*=color]{display:inline}
 .ftool{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:12px}
-.ftool .tl,.ftool .tr{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}.ftool .tl{min-width:0;flex:1 1 auto}.ftool .tr{flex:none;margin-left:auto}
+.ftool .tl,.ftool .tr{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}.ftool .tl{min-width:0;flex:1 1 auto}
+@media(min-width:1281px){.ftool .tl{flex-wrap:wrap}}.ftool .tr{flex:none;margin-left:auto}
 .ftool .btn{white-space:nowrap;border-radius:10px;padding:6px 10px;font-size:13px;box-shadow:none;flex:none}
 .ftool #ftype{font-size:14px;padding:7px 10px;border-radius:10px;background:var(--field);border:1px solid var(--line);min-width:0;flex:0 1 auto}
 .ftool .fzc{font-size:0;gap:3px}.ftool .fzc .btn{font-size:12.5px;padding:4px 7px;background:transparent}
 .ftool #savestatus{padding:6px 14px}
 .ftool .ftdoc{display:inline-flex;align-items:center;gap:6px;flex:none}
+.ftool #docowner{font-size:12px;margin-left:6px;white-space:nowrap}
+#lkbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0;padding:8px 12px;border-radius:8px;background:#FFF4D6;color:#4a3400;border:1px solid #E8C96A;font-size:14px}
+#lkbar[hidden]{display:none}#lkbar.rec{background:#FDE7E4;color:#6e1a12;border-color:#E9A79F}#lkbar .btn{font-size:13px}
+.logpage .lkrow{font-size:12px;color:#8a5a00;white-space:nowrap}
 .ftool #docno_view{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;min-width:0}.ftool #docno_view b{color:var(--ink);font-weight:600}
 .ftool .ftmsg{order:3;flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;padding:0 2px}
 .ftool .ftmsg .hint{margin:0;font-size:12px}.ftool .ftmsg .hint:empty{display:none}.ftool .ftmsg:not(:has(.hint:not(:empty))){display:none}
@@ -291,7 +298,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box
 </div></div>
 <main class="app">
 <section class="editor no-print" id="ed" aria-label="กรอกข้อมูล"></section>
-<section class="pv"><div class="ftool no-print"><div class="tl"><select id="ftype" aria-label="เลือกฟอร์ม"></select><span class="ftdoc"><span id="docno_view"></span><button class="btn" id="gendocno" title="สร้างเลขที่อัตโนมัติ">สร้างเลข</button></span><button class="btn pri" id="savestatus" title="บันทึก/อัปเดตสถานะเอกสารนี้">บันทึก</button><span class="hint" id="fit"></span></div><div class="ftmsg"><span class="hint" id="syncst"></span><span class="hint" id="savestatusmsg"></span><span class="hint" id="docnummsg"></span></div><div class="tr"><button class="btn" id="prt">พิมพ์ / PDF</button><button type="button" class="btn" id="kbtoggle" aria-controls="kbhelp" aria-label="ปุ่มลัด" title="แสดง/ซ่อนปุ่มลัด">⌨</button><span class="fzc" title="ขนาดตัวอักษรในฟอร์ม (มีผลตอนพิมพ์ด้วย)">ตัวอักษร <button class="btn" id="fzm" aria-label="ลดขนาดตัวอักษร">A−</button><button class="btn" id="fzr" title="กลับเป็น 100%"><span id="fzv">100%</span></button><button class="btn" id="fzp" aria-label="เพิ่มขนาดตัวอักษร">A+</button></span><details id="ftmore"><summary class="btn" title="เมนูเพิ่มเติม">…</summary><div class="ftmenu"><button class="btn" id="nxt">ฉบับถัดไป</button><button class="btn" id="clr">ล้างฟอร์มนี้</button><button type="button" class="btn" id="edtoggle" aria-controls="ed" title="ซ่อน/แสดงแถบกรอกข้อมูลด้านซ้าย">◀ ซ่อนแถบซ้าย</button></div></details></div></div><div id="kbhint" class="no-print" role="note"><span id="kbhinttxt"></span><button type="button" class="kbx" aria-label="ซ่อนแถบปุ่มลัด" title="ซ่อน">✕</button></div><div id="kbhelp" class="no-print" aria-label="ปุ่มลัด"><b>ปุ่มลัด</b> <span><kbd>Tab</kbd>/<kbd>Shift+Tab</kbd> ช่องถัดไป/ก่อนหน้า</span> <span><kbd>↑</kbd><kbd>↓</kbd> ช่องบน/ล่าง</span> <span><kbd>←</kbd><kbd>→</kbd> ย้ายช่องที่ขอบข้อความ</span> <span><kbd>Enter</kbd> ลงแถวล่าง (แถวสุดท้ายเพิ่มแถวใหม่)</span> <span><kbd>Shift+Enter</kbd> ขึ้นบรรทัดใหม่ (ช่องหลายบรรทัด)</span> <span><kbd>P</kbd>/<kbd>F</kbd>/<kbd>-</kbd> ใส่ผล Pass/Fail แล้วไปช่องถัดไป</span> <span><kbd>Space</kbd> ติ๊ก ☐ ในใบขอตรวจ</span> <span><kbd>Delete</kbd> ล้างช่อง</span> <span><kbd>Ctrl+D</kbd> คัดลอกจากแถวบน</span> <span><kbd>Ctrl+Delete</kbd> ลบแถว (ที่ช่อง Location = ลบทั้งกลุ่ม)</span> <span><kbd>Ctrl+Shift+Enter</kbd> เริ่มกลุ่มใหม่</span> <span><kbd>Ctrl+Z</kbd> ย้อนคำสั่งแถวล่าสุด</span> <span><b>เลือกหลายช่อง:</b> ลากเมาส์ / <kbd>Shift</kbd>+คลิก = เลือกเป็นช่วง · <kbd>Ctrl</kbd>+คลิก = เลือกทีละช่อง แล้วกด <kbd>Delete</kbd> ล้าง · <kbd>P</kbd>/<kbd>F</kbd>/<kbd>-</kbd> ใส่ผลทั้งหมด · <kbd>Ctrl+Enter</kbd> เติมค่าเดียวกัน · <kbd>Ctrl+D</kbd> คัดลอกค่าบนสุดลงมา · <kbd>Esc</kbd> ยกเลิก</span> <span><kbd>Ctrl+M</kbd> รวมช่องที่เลือกในคอลัมน์เดียวกัน (กดที่ช่องที่รวมแล้ว = ยกเลิกรวม) · ชี้ที่แถวในฟอร์ม กด <b>+</b> แทรกแถว / <b>−</b> ลบแถว · ลากรูปในหน้ารูปถ่ายไปวางบนอีกรูปเพื่อสลับ</span> <span><kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> คัดลอก/วางหลายช่อง — วางตารางจาก Excel ได้ (วางเริ่มที่ช่องที่อยู่ เพิ่มแถวให้เอง)</span> <span><b>ลากจุดส้มมุมขวาล่างของช่อง</b> ลงเพื่อรันเลข (กด Ctrl ค้างตอนปล่อย = คัดลอกค่าเดิม)</span> <span><b>คลิกขวาที่ช่อง</b> = เมนู (รวมช่อง / แทรก-ลบแถว / ล้างช่อง)</span></div><div id="pvx"><div class="paper" id="paper" aria-live="polite"></div><div id="flow"></div><div id="photos"></div></div></section>
+<section class="pv"><div class="ftool no-print"><div class="tl"><select id="ftype" aria-label="เลือกฟอร์ม"></select><span class="ftdoc"><span id="docno_view"></span><span class="hint" id="docowner" hidden></span><button class="btn" id="gendocno" title="สร้างเลขที่อัตโนมัติ">สร้างเลข</button></span><button class="btn pri" id="savestatus" title="บันทึก/อัปเดตสถานะเอกสารนี้">บันทึก</button><span class="hint" id="fit"></span></div><div class="ftmsg"><span class="hint" id="syncst"></span><span class="hint" id="savestatusmsg"></span><span class="hint" id="docnummsg"></span></div><div class="tr"><button class="btn" id="prt">พิมพ์ / PDF</button><button type="button" class="btn" id="kbtoggle" aria-controls="kbhelp" aria-label="ปุ่มลัด" title="แสดง/ซ่อนปุ่มลัด">⌨</button><span class="fzc" title="ขนาดตัวอักษรในฟอร์ม (มีผลตอนพิมพ์ด้วย)">ตัวอักษร <button class="btn" id="fzm" aria-label="ลดขนาดตัวอักษร">A−</button><button class="btn" id="fzr" title="กลับเป็น 100%"><span id="fzv">100%</span></button><button class="btn" id="fzp" aria-label="เพิ่มขนาดตัวอักษร">A+</button></span><details id="ftmore"><summary class="btn" title="เมนูเพิ่มเติม">…</summary><div class="ftmenu"><button class="btn" id="nxt">ฉบับถัดไป</button><button class="btn" id="clr">ล้างฟอร์มนี้</button><button type="button" class="btn" id="edtoggle" aria-controls="ed" title="ซ่อน/แสดงแถบกรอกข้อมูลด้านซ้าย">◀ ซ่อนแถบซ้าย</button></div></details></div></div><div id="kbhint" class="no-print" role="note"><span id="kbhinttxt"></span><button type="button" class="kbx" aria-label="ซ่อนแถบปุ่มลัด" title="ซ่อน">✕</button></div><div id="kbhelp" class="no-print" aria-label="ปุ่มลัด"><b>ปุ่มลัด</b> <span><kbd>Tab</kbd>/<kbd>Shift+Tab</kbd> ช่องถัดไป/ก่อนหน้า</span> <span><kbd>↑</kbd><kbd>↓</kbd> ช่องบน/ล่าง</span> <span><kbd>←</kbd><kbd>→</kbd> ย้ายช่องที่ขอบข้อความ</span> <span><kbd>Enter</kbd> ลงแถวล่าง (แถวสุดท้ายเพิ่มแถวใหม่)</span> <span><kbd>Shift+Enter</kbd> ขึ้นบรรทัดใหม่ (ช่องหลายบรรทัด)</span> <span><kbd>P</kbd>/<kbd>F</kbd>/<kbd>-</kbd> ใส่ผล Pass/Fail แล้วไปช่องถัดไป</span> <span><kbd>Space</kbd> ติ๊ก ☐ ในใบขอตรวจ</span> <span><kbd>Delete</kbd> ล้างช่อง</span> <span><kbd>Ctrl+D</kbd> คัดลอกจากแถวบน</span> <span><kbd>Ctrl+Delete</kbd> ลบแถว (ที่ช่อง Location = ลบทั้งกลุ่ม)</span> <span><kbd>Ctrl+Shift+Enter</kbd> เริ่มกลุ่มใหม่</span> <span><kbd>Ctrl+Z</kbd> ย้อนคำสั่งแถวล่าสุด</span> <span><b>เลือกหลายช่อง:</b> ลากเมาส์ / <kbd>Shift</kbd>+คลิก = เลือกเป็นช่วง · <kbd>Ctrl</kbd>+คลิก = เลือกทีละช่อง แล้วกด <kbd>Delete</kbd> ล้าง · <kbd>P</kbd>/<kbd>F</kbd>/<kbd>-</kbd> ใส่ผลทั้งหมด · <kbd>Ctrl+Enter</kbd> เติมค่าเดียวกัน · <kbd>Ctrl+D</kbd> คัดลอกค่าบนสุดลงมา · <kbd>Esc</kbd> ยกเลิก</span> <span><kbd>Ctrl+M</kbd> รวมช่องที่เลือกในคอลัมน์เดียวกัน (กดที่ช่องที่รวมแล้ว = ยกเลิกรวม) · ชี้ที่แถวในฟอร์ม กด <b>+</b> แทรกแถว / <b>−</b> ลบแถว · ลากรูปในหน้ารูปถ่ายไปวางบนอีกรูปเพื่อสลับ</span> <span><kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> คัดลอก/วางหลายช่อง — วางตารางจาก Excel ได้ (วางเริ่มที่ช่องที่อยู่ เพิ่มแถวให้เอง)</span> <span><b>ลากจุดส้มมุมขวาล่างของช่อง</b> ลงเพื่อรันเลข (กด Ctrl ค้างตอนปล่อย = คัดลอกค่าเดิม)</span> <span><b>คลิกขวาที่ช่อง</b> = เมนู (รวมช่อง / แทรก-ลบแถว / ล้างช่อง)</span></div><div id="pvx"><div class="paper" id="paper" aria-live="polite"></div><div id="flow"></div><div id="photos"></div></div></section>
 </main>
 <section class="logpage no-print" id="logpage">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:4px 0 14px">สถานะเอกสาร</h2><span><button class="btn" id="exportcsv">Export เป็น Excel (.csv)</button> <span class="hint" id="exportmsg"></span></span></div>
@@ -308,6 +315,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box
 <!-- Google backend (GitHub Pages). Missing / empty on Claude: BACKEND stays claude/local -->
 <script src="config.js"></script>
 <script src="gdb.js"></script>
+<script src="usermenu.js"></script>
 <script>
 /* which backend: gdb = Google Sheets via site/gdb.js (only when config.js has an /exec URL); otherwise Claude's db (or local) as before */
 let BACKEND=(window.TEPUIA_CONFIG&&window.TEPUIA_CONFIG.execUrl&&window.GDB)?'gdb':(typeof claude!=='undefined'?'claude':'local');
@@ -319,25 +327,42 @@ const EN=[['tech','Technical Information'],['cat','Catalogue'],['cert','Certific
 const RES=['Approved / Agreed / Confirmed','Returned for correction as noted and re-submitted','Approved As Noted','Disapproved as noted','Others'];
 const today=()=>new Date().toLocaleDateString('sv-SE');
 const D=()=>({date:today(),items:[{}]});
-let S={profile:{name:'Nist International School - Summer 2026 Renovation',owner:'Nist International School',who:'Yoohui Interior',con:'Yoohui Interior'},rfi:D()},armed=0;
+/* the open drafts live in localStorage per signed-in Google user (a shared iPad): see lsKey / adoptDrafts below */
+const SDEF=()=>({profile:{name:'Nist International School - Summer 2026 Renovation',owner:'Nist International School',who:'Yoohui Interior',con:'Yoohui Interior'},rfi:D()});
+let S=SDEF(),armed=0;
 let LASTCLEARED=null,undoTimer=null;
 function showUndoToast(){const t=$('#undotoast');if(!t)return;t.style.display='flex';clearTimeout(undoTimer);undoTimer=setTimeout(()=>{t.style.display='none';LASTCLEARED=null},8000)}
 
 try{localStorage.removeItem('mep-theme')}catch(e){}
-try{const x=JSON.parse(localStorage.getItem('mep-rfi-v2')||'null');if(x)S=Object.assign(S,x)}catch(e){}
-S.rfi.items=S.rfi.items&&S.rfi.items.length?S.rfi.items:[{}];
+/* Local drafts are kept per signed-in Google user: key@email. lsKey(base) is that key (base itself on the other backends).
+   In gdb mode nothing is read or written until the sign-in is known (adoptDrafts loads the user's own drafts then). */
+let LSUSER=null;
+const lsKey=base=>(BACKEND==='gdb'&&LSUSER)?base+'@'+LSUSER:base;
+const lsReady=()=>BACKEND!=='gdb'||!!LSUSER;
+const lsGet=base=>{if(!lsReady())return null;try{return localStorage.getItem(lsKey(base))}catch(e){return null}};
+const lsSet=(base,v)=>{if(!lsReady())return;try{localStorage.setItem(lsKey(base),v)}catch(e){}};
+const lsDel=base=>{if(!lsReady())return;try{localStorage.removeItem(lsKey(base))}catch(e){}};
+function loadDrafts(){
+  S=SDEF();
+  try{const x=JSON.parse(lsGet('mep-rfi-v2')||'null');if(x)S=Object.assign(S,x)}catch(e){}
+  S.rfi.items=S.rfi.items&&S.rfi.items.length?S.rfi.items:[{}];
+  S.profile=Object.assign({l_name:'Project Title:',l_code:'Project Code:',l_owner:'For the Attention of:',l_who:'Request by:',l_con:'Company:',l_subject:'Subject:'},S.profile);
+  S.t=S.t||{};
+}
+loadDrafts();
 let KBUNDO=null;
 /* auto-sync state (declared before save() so an early save() can schedule safely) */
 let SYNCMS=5000,SYNCT=null,SYNCQ=Promise.resolve(),LOGINIT=false;
 const SYNCROW={},SYNCSENT={},SYNCMSG={},SYNCHOLD={};
-const save=()=>{KBUNDO=null;try{localStorage.setItem('mep-rfi-v2',JSON.stringify(S))}catch(e){}scheduleSync();paintDocno()};
+/* edit lock state (see "doclog edit lock" below); declared here because save() consults it */
+const LKS={},LKBASE={},LKGEN={},LKDIRTY={};let DOCREV={},RO=null,REC=null;
+const save=()=>{KBUNDO=null;if(lkGate()){paintDocno();return}lsSet('mep-rfi-v2',JSON.stringify(S));scheduleSync();paintDocno()};
 const $=s=>document.querySelector(s),ed=$('#ed'),paper=$('#paper');
 window.addEventListener('error',ev=>{const b=document.getElementById('build');if(b)b.textContent='มีข้อผิดพลาด: '+ev.message;b&&(b.style.color='#B3261E')});
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const has=v=>v!=null&&String(v).trim()!=='';
 const ph=v=>has(v)?esc(v):'<span class="ph">[ระบุ]</span>';
 const fd=v=>{if(!has(v))return'';const[y,m,d]=v.split('-');return d+'/'+m+'/'+(+y+543)};
-S.profile=Object.assign({l_name:'Project Title:',l_code:'Project Code:',l_owner:'For the Attention of:',l_who:'Request by:',l_con:'Company:',l_subject:'Subject:'},S.profile);
 const L=(k,d)=>esc(has(S.profile[k])?S.profile[k]:d);
 const g=k=>k.startsWith('p.')?S.profile[k.slice(2)]:S.rfi[k];
 const F=(k,l,o={})=>`<label class="f ${o.w||''}"><span>${l}</span>`+(o.ta?`<textarea data-k="${k}" rows="${o.ta}">${esc(g(k))}</textarea>`:o.opts?`<select data-k="${k}">${o.opts.map(x=>`<option value="${esc(x)}"${g(k)===x?' selected':''}>${esc(x||'เลือก…')}</option>`).join('')}</select>`:`<input data-k="${k}" type="${o.type||'text'}" value="${esc(g(k))}">`)+`</label>`;
@@ -395,34 +420,91 @@ ${(tail?[...it,tail]:it).map((r,i)=>{const x=d.items.indexOf(r);return`<tr${r===
 <div class="sigs"><div><div class="line"></div>( ${has(p.who)?esc(p.who):'………………………………'} )<br>Request by</div><div><div class="line"></div>( ………………………………… )<br>Inspected by</div></div>`}
 const AV=278*96/25.4;
 function fit(){const sh=$('#sheet'),fb=$('#fitbox');if(!sh)return;sh.style.transform='';const H=sh.offsetHeight,h=H-[...sh.querySelectorAll('.kbx')].reduce((a,r)=>a+r.offsetHeight,0),s=Math.min(1,AV/h);sh.style.transform=s<1?'scale('+s+')':'';fb.style.height=Math.ceil(H*s)+'px';const m=$('#fit');if(m){m.classList.toggle('warn',s<.6);m.textContent=s>=1?'พอดี A4':'A4 ย่อ '+Math.round(s*100)+'%'+(s<.6?' ⚠':'');m.title=s>=1?'ฟอร์มพอดี A4 แนวตั้ง 1 หน้า':'ฟอร์มถูกย่อเหลือ '+Math.round(s*100)+'% เพื่อให้ได้ A4 หน้าเดียว'+(s<.6?' (รายการเยอะเกินไป ตัวอักษรจะเล็กมาก)':'')}}
-let PHALL={};try{const x=JSON.parse(localStorage.getItem('mep-rfi-photos')||'{}');PHALL=Array.isArray(x)?{rfi:x}:(x||{})}catch(e){}
-let PH=PHALL.rfi||[];
-const savePH=()=>{PHALL[MODE]=PH;try{localStorage.setItem('mep-rfi-photos',JSON.stringify(PHALL))}catch(e){}};
+let PHALL={};
+function loadPhotos(){PHALL={};try{const x=JSON.parse(lsGet('mep-rfi-photos')||'{}');PHALL=Array.isArray(x)?{rfi:x}:(x||{})}catch(e){PHALL={}}PH=PHALL.rfi||[]}
+let PH=[];loadPhotos();
+const savePH=()=>{PHALL[MODE]=PH;if(lkGate())return;lsSet('mep-rfi-photos',JSON.stringify(PHALL))};
 let PHPICK=null;
-function saveDocPhotos(id,photos){try{localStorage.setItem('mep-docphotos-'+id,JSON.stringify(photos||[]))}catch(e){}}
-function loadDocPhotos(id){try{const raw=localStorage.getItem('mep-docphotos-'+id);return raw?JSON.parse(raw):null}catch(e){return null}}
-function clearDocPhotos(id){try{localStorage.removeItem('mep-docphotos-'+id)}catch(e){}}
+function saveDocPhotos(id,photos){lsSet('mep-docphotos-'+id,JSON.stringify(photos||[]))}
+function loadDocPhotos(id){try{const raw=lsGet('mep-docphotos-'+id);return raw?JSON.parse(raw):null}catch(e){return null}}
+function clearDocPhotos(id){lsDel('mep-docphotos-'+id)}
+function phForOpen(row,dphotos){const cached=loadDocPhotos(row.id)||[];
+  if(!Array.isArray(dphotos))return cached;/* a document from before Drive photos: the local copy only */
+  const by={};cached.forEach(x=>{if(x&&x.fileId)by[x.fileId]=x});
+  const out=dphotos.filter(p=>p&&p.fileId).map(p=>({src:(by[p.fileId]||{}).src||'',cap:p.cap||'',fileId:p.fileId}));
+  cached.forEach(x=>{if(x&&!x.fileId&&x.src)out.push({src:x.src,cap:x.cap||'',pending:true})});return out}
+/* ---- photos on Drive ----
+   locally {src(dataURL cache), cap, fileId?, pending?:true}; in the synced snapshot only photos:[{fileId,cap}] (+ photosPending:n while
+   some are not up yet). New and old local-only photos upload (drphoto, 2 at a time) once their document is synced, and retry. */
+const PHMAX=40,PHUP=new Set(),PHDL=new Set(),PHFAIL=new Set(),PHDEL=[];let PHMSG='';
+const PHBLANK='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const phNeedUp=x=>!x.fileId&&!!x.src;
+const phStat=x=>PHUP.has(x)?'กำลังอัปโหลด…':phNeedUp(x)?'รอส่ง':(x.fileId&&!x.src?(PHFAIL.has(x)?'โหลดรูปไม่สำเร็จ — จะลองใหม่':'กำลังโหลดรูป…'):'');
+function phNote(){const n=PH.filter(phNeedUp).length;if(n)return'รูป '+n+' รูปยังไม่ขึ้น Drive';
+  let r=null;try{const b=SYNCROW[MODE];r=b&&LOG.find(r=>r.id===b.id)}catch(e){}/* LOG not declared yet at the first draw */
+  return(r&&r.snapshot&&r.snapshot.photosPending>0&&!PHUP.size)?'มีรูปที่ยังไม่ขึ้น':''}
+/* the photo part of a document snapshot, from the photos held for `kind` */
+function phSnap(kind,snap){const L=PHALL[kind]||[],up=L.filter(x=>x.fileId).map(x=>({fileId:x.fileId,cap:x.cap||''})),n=L.filter(phNeedUp).length;
+  delete snap.photos;delete snap.photosPending;if(up.length)snap.photos=up;if(n)snap.photosPending=n;return snap}
+function phBlob(u){const m=/^data:([^;,]+)(;base64)?,(.*)$/.exec(u),bin=atob(m[3]),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:m[1]})}
+const phDataURL=bl=>new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=()=>no(fr.error);fr.readAsDataURL(bl)});
+/* uploads may start only when the document is synced (or never synced and nothing of the shared copy is at risk), see SYNCHOLD */
+const phReady=kind=>BACKEND==='gdb'&&!LEGACY_READONLY&&PROJOK&&!!GME&&!!CURPROJ&&!lkStop(kind)&&(!SYNCHOLD[kind]||!!(SYNCROW[kind]&&SYNCROW[kind].id));
+function phSaveCache(kind){savePH();const b=SYNCROW[kind];if(b&&b.id)saveDocPhotos(b.id,PHALL[kind])}
+/* refresh the state text / thumbnails in the open editor without redrawing it */
+function phPaint(){document.querySelectorAll('#ed [data-phst]').forEach(e=>{const x=PH[+e.dataset.phst];e.textContent=x?phStat(x):''});
+  const n=document.getElementById('phnote');if(n){n.textContent=phNote();n.style.display=n.textContent?'':'none'}
+  document.querySelectorAll('#ed img[data-phimg]').forEach(i=>{const x=PH[+i.dataset.phimg];if(x&&x.src&&i.getAttribute('src')!==x.src)i.src=x.src})}
+function phKick(){pumpPhotos();pumpDownloads()}
+function pumpPhotos(){const kind=MODE;if(!phReady(kind))return;
+  for(const x of PHALL[kind]||[]){if(PHUP.size>=2)break;if(phNeedUp(x)&&!PHUP.has(x))phUpload(kind,x)}}
+async function phUpload(kind,x){
+  PHUP.add(x);phPaint();let ok=false;
+  try{
+    const no=String((kind==='rfi'?S.rfi.rfpno:(S.t[kind]||{}).docno)||'').trim();
+    const r=await GDB.files.upload('drphoto',phBlob(x.src),{projectId:(CURPROJ&&CURPROJ.id)||'',name:'form '+kind+' '+no});
+    if((PHALL[kind]||[]).includes(x)){x.fileId=r.id;delete x.pending;ok=true}else GDB.files.del(r.id).catch(()=>{})/* removed while uploading */
+  }catch(e){}
+  PHUP.delete(x);if(ok)phSaveCache(kind);phPaint();
+  if(ok){if(kind===MODE)scheduleSync();pumpPhotos()}}
+function pumpDownloads(){if(BACKEND!=='gdb'||!GME)return;
+  for(const x of PHALL[MODE]||[]){if(PHDL.size>=2)break;if(x.fileId&&!x.src&&!PHDL.has(x)&&!PHFAIL.has(x))phDownload(MODE,x)}}
+async function phDownload(kind,x){
+  PHDL.add(x);let ok=false;
+  try{x.src=await phDataURL(await GDB.files.get(x.fileId));ok=true}catch(e){PHFAIL.add(x)}
+  PHDL.delete(x);if(ok)phSaveCache(kind);
+  if(kind===MODE){phPaint();if(ok)renderPhotos()}
+  pumpDownloads()}
+/* after a sync of `kind` (c = what it sent, c.id = the row it synced): drop the Drive files of photos taken off THAT document
+   (PHDEL {kind, docId, fileId}), then carry on uploading. A removal that was undone (docLoad / lkRevert) is dropped from PHDEL. */
+function phAfterSync(kind,c,r){
+  if(r==='synced'&&c.id)for(let i=PHDEL.length-1;i>=0;i--){const d=PHDEL[i];if(d.kind===kind&&d.docId===c.id&&!((c.snap.photos||[]).some(p=>p.fileId===d.fileId))){PHDEL.splice(i,1);GDB.files.del(d.fileId).catch(()=>{})}}
+  if(kind===MODE)phKick()}
+function phDelDrop(kind){for(let i=PHDEL.length-1;i>=0;i--)if(PHDEL[i].kind===kind)PHDEL.splice(i,1)}
+addEventListener('online',()=>{PHFAIL.clear();phKick()});setInterval(()=>{PHFAIL.clear();phKick()},30000);
 function photoEd(){const pickHint=PHPICK!=null?`<p class="hint phpickhint">📌 กำลังย้ายรูปที่ ${PHPICK+1} — แตะรูปอื่นเพื่อวางไว้ตรงนั้น (แตะรูปเดิมซ้ำเพื่อยกเลิก)</p>`:'';
-return edSec('photos',`รูปถ่ายแนบ (${PH.length})`,`<label class="f"><span>แนบเป็นหน้าถัดไปของฟอร์ม · เลือกได้หลายรูป ระบบจัดลงช่องให้อัตโนมัติ หน้าละ 8 รูป และเพิ่มหน้าให้เมื่อเกิน</span><input type="file" accept="image/*" multiple data-photos="1"></label>`+(PH.length>1?pickHint||'<p class="hint">💡 แตะที่รูปเพื่อ "หยิบ" แล้วแตะรูปอื่นเพื่อย้ายไปวางตรงนั้นได้ทันที (ไม่ต้องกดลูกศรหลายครั้ง)</p>':'')+PH.map((x,i)=>`<div class="pr${PHPICK===i?' armed':''}"><img src="${x.src}" alt="รูปที่ ${i+1}" data-phimg="${i}" title="แตะเพื่อหยิบ/วางรูปนี้"><input data-pc="${i}" placeholder="คำบรรยายรูป ${i+1}" aria-label="คำบรรยายรูป ${i+1}" value="${esc(x.cap)}"><button class="x" data-pm="up:${i}" aria-label="เลื่อนขึ้น">↑</button><button class="x" data-pm="dn:${i}" aria-label="เลื่อนลง">↓</button><button class="x" data-pm="del:${i}" aria-label="ลบรูป">×</button></div>`).join('')+`<p class="hint">รูปถูกย่อและเก็บในเบราว์เซอร์นี้ ถ้ามีรูปมากอาจไม่ถูกบันทึกหลังรีเฟรช ควรบันทึก PDF ก่อน</p>`,true)}
+return edSec('photos',`รูปถ่ายแนบ (${PH.length})`,`<label class="f"><span>แนบเป็นหน้าถัดไปของฟอร์ม · เลือกได้หลายรูป ระบบจัดลงช่องให้อัตโนมัติ หน้าละ 8 รูป และเพิ่มหน้าให้เมื่อเกิน</span><input type="file" accept="image/*" multiple data-photos="1"></label>`+(PH.length>1?pickHint||'<p class="hint">💡 แตะที่รูปเพื่อ "หยิบ" แล้วแตะรูปอื่นเพื่อย้ายไปวางตรงนั้นได้ทันที (ไม่ต้องกดลูกศรหลายครั้ง)</p>':'')+(PHMSG?`<p class="hint" style="color:#B3261E">${esc(PHMSG)}</p>`:'')+`<p class="hint phnote" id="phnote"${phNote()?'':' style="display:none"'}>${phNote()}</p>`+PH.map((x,i)=>`<div class="pr${PHPICK===i?' armed':''}"><img src="${x.src||PHBLANK}" alt="รูปที่ ${i+1}" data-phimg="${i}" title="แตะเพื่อหยิบ/วางรูปนี้"><input data-pc="${i}" placeholder="คำบรรยายรูป ${i+1}" aria-label="คำบรรยายรูป ${i+1}" value="${esc(x.cap)}"><button class="x" data-pm="up:${i}" aria-label="เลื่อนขึ้น">↑</button><button class="x" data-pm="dn:${i}" aria-label="เลื่อนลง">↓</button><button class="x" data-pm="del:${i}" aria-label="ลบรูป">×</button><div class="phst" data-phst="${i}">${phStat(x)}</div></div>`).join('')+`<p class="hint">รูปถูกย่อและเก็บใน Drive ของทีม</p>`,true)}
 function renderPhotos(){const d=S.rfi,p=S.profile,rfi=MODE==='rfi',sp=TYPES[MODE]||{},D=rfi?null:TD(),li=k=>p[k]?`<img src="${p[k]}" alt="">`:'';
 const sj=(()=>{if(!rfi)return D.title||sp.title;const f=(S.rfi.items.find(r=>has(r.desc))||{}).desc,s=has(d.subject)?d.subject:f;return has(s)?String(s).split('\n')[0]:''})();
 const tt=rfi?'งานตรวจสอบ : '+ph(sj):esc(sj)+' - รูปถ่ายแนบ';
 const n=Math.max(1,Math.ceil(PH.length/8)),lay=m=>m<=3?[1,m]:m===4?[2,2]:m<=6?[2,3]:[2,4];let h='';
 for(let pg=0;pg<n;pg++){const xs=PH.slice(pg*8,pg*8+8),cnt=xs.length||8,[cc,rr]=lay(cnt);let c='';
 for(let i=0;i<cnt;i++){const x=xs[i],st=cc===1?'grid-column:1/span 4':(i===cnt-1&&cnt%2?'grid-column:2/span 2':'grid-column:span 2');
-c+=`<div class="pcell" style="${st}"${x?` data-phi="${pg*8+i}"`:''}><div class="pb">${x?`<img src="${x.src}" alt="" draggable="true" title="ลากไปวางบนรูปอื่นเพื่อสลับตำแหน่ง">`:''}</div><div class="pc">${x?esc(x.cap):''}</div></div>`}
+c+=`<div class="pcell" style="${st}"${x?` data-phi="${pg*8+i}"`:''}><div class="pb">${x?x.src?`<img src="${x.src}" alt="" draggable="true" title="ลากไปวางบนรูปอื่นเพื่อสลับตำแหน่ง">`:`<div class="phmiss">${x.fileId?'กำลังโหลดรูป…':''}</div>`:''}</div><div class="pc">${x?esc(x.cap):''}</div></div>`}
 const rt=rfi?`RFP No. ${esc(d.rfpno||'')}  หน้า ${pg+2}/${n+1}`:`${esc(D.system||'')} ${esc(D.building||'')}  รูปแนบ ${pg+1}/${n}`;
 h+=`<div class="paper ppage${PH.length?'':' no-print'}"><div class="pp-h"><div>${li('logo1')}</div><div class="pp-t">${tt}</div><div>${li('logo2')}</div></div><div class="pp-p"><span>โครงการ : ${ph(p.name)}</span><span>${rt}</span></div><div class="pg" style="grid-template-rows:repeat(${rr},minmax(0,1fr))">${c}</div></div>`}
 $('#photos').innerHTML=h}
-document.addEventListener('change',e=>{const t=e.target;if(!t.dataset.photos||!t.files.length)return;const fs=[...t.files],out=[];let n=fs.length;const done=()=>{if(--n===0){PH.push(...out.filter(Boolean));PHPICK=null;savePH();draw()}};fs.forEach((f,i)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);out[i]={src:c.toDataURL('image/jpeg',.8),cap:''};done()};im.onerror=done;im.src=fr.result};fr.onerror=done;fr.readAsDataURL(f)})});
-const render=()=>{paper.innerHTML='<div id="fitbox"><div id="sheet">'+preview()+'</div></div>';fit();renderPhotos();try{if(DUPREADY)refreshDupMarks()}catch(e){setTimeout(()=>{throw e})}};
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset.photos||!t.files.length)return;let fs=[...t.files];const room=PHMAX-PH.length;PHMSG='';
+if(fs.length>room){PHMSG='ใส่รูปได้สูงสุด '+PHMAX+' รูปต่อเอกสาร'+(room>0?' — ไม่ได้ใส่อีก '+(fs.length-room)+' รูป':'');fs=fs.slice(0,Math.max(0,room));if(!fs.length){t.value='';draw();return}}
+const out=[];let n=fs.length;const done=()=>{if(--n===0){PH.push(...out.filter(Boolean));PHPICK=null;savePH();draw();syncNow()}};fs.forEach((f,i)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);out[i]={src:c.toDataURL('image/jpeg',.8),cap:'',pending:true};done()};im.onerror=done;im.src=fr.result};fr.onerror=done;fr.readAsDataURL(f)})});
+const render=()=>{paper.innerHTML='<div id="fitbox"><div id="sheet">'+preview()+'</div></div>';fit();renderPhotos();try{if(DUPREADY)refreshDupMarks()}catch(e){setTimeout(()=>{throw e})}lkPaint()};
 /* form toolbar (.ftool): current doc number, sync status, form name tooltip. The status messages are cleared on every draw,
    as they were when they lived in the re-rendered side panel. */
 function paintDocno(){const v=$('#docno_view');if(!v)return;const no=String((MODE==='rfi'?S.rfi.rfpno:(S.t[MODE]&&S.t[MODE].docno))||'').trim();const b=document.createElement('b');b.textContent=no||'—';v.replaceChildren('เลขที่ ',b);v.title=no}
 function ftoolPaint(){['savestatusmsg','docnummsg'].forEach(id=>{const m=document.getElementById(id);if(m){m.textContent='';m.style.color=''}});paintSync();paintDocno();const f=$('#ftype');if(f&&f.selectedOptions[0])f.title=f.selectedOptions[0].text}
-const draw=()=>{PH=PHALL[MODE]||(PHALL[MODE]=[]);ftoolPaint();document.body.classList.toggle('tcm',MODE!=='rfi');$('#nxt').style.display=MODE==='rfi'?'':'none';if(MODE!=='rfi'){const fm=$('#fit');if(fm){fm.textContent='';fm.title=''}ed.innerHTML=tcEditor();flow();checkDupe();return}ed.innerHTML=editor();render();checkDupe()};
+const draw=()=>{PH=PHALL[MODE]||(PHALL[MODE]=[]);ftoolPaint();document.body.classList.toggle('tcm',MODE!=='rfi');$('#nxt').style.display=MODE==='rfi'?'':'none';if(MODE!=='rfi'){const fm=$('#fit');if(fm){fm.textContent='';fm.title=''}ed.innerHTML=tcEditor();flow();checkDupe();phKick();lkPaint();return}ed.innerHTML=editor();render();checkDupe();phKick();lkPaint()};
 const refit=()=>{fit();if(MODE!=='rfi')flow()};window.addEventListener('beforeprint',refit);if(document.fonts)document.fonts.ready.then(refit);
-ed.addEventListener('input',e=>{const t=e.target,k=t.dataset.k;if(t.dataset.pc!=null){PH[+t.dataset.pc].cap=t.value;savePH();renderPhotos();return}if(!k)return;const v=t.type==='checkbox'?t.checked:t.value;
+ed.addEventListener('input',e=>{const t=e.target,k=t.dataset.k;if(t.dataset.pc!=null){PH[+t.dataset.pc].cap=t.value;savePH();scheduleSync();renderPhotos();return}if(!k)return;const v=t.type==='checkbox'?t.checked:t.value;
 if(t.dataset.t)S.rfi[t.dataset.t][+t.dataset.i][k]=v;else if(k.startsWith('p.'))S.profile[k.slice(2)]=v;else S.rfi[k]=v;save();render();if(k==='rfpno')checkDupe()});
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset.logo||!t.files[0])return;const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,120/im.height,400/im.width),h=im.height*s,w=im.width*s,c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);S.profile[t.dataset.logo]=c.toDataURL('image/png');save();draw()};im.src=fr.result};fr.readAsDataURL(t.files[0])});
 document.addEventListener('click',e=>{
@@ -436,7 +518,7 @@ if(img){const i=+img.dataset.phimg;
     let tIdx=i>PHPICK?i-1:i;if(after)tIdx++;
     const[x]=PH.splice(PHPICK,1);
     tIdx=Math.max(0,Math.min(PH.length,tIdx));
-    PH.splice(tIdx,0,x);PHPICK=null;savePH();
+    PH.splice(tIdx,0,x);PHPICK=null;savePH();scheduleSync();
   }
   draw();return;
 }
@@ -444,9 +526,10 @@ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
 if(d.add)S.rfi[d.add].push({});
 else if(d.del){const[n,i]=d.del.split(':');S.rfi[n].splice(+i,1);if(!S.rfi[n].length)S.rfi[n].push({})}
 else if(d.dupi!=null){const k=+d.dupi,s=S.rfi.items[k]||{},c={};['desc','loc','dwg','pd','pf','pt'].forEach(x=>{if(has(s[x]))c[x]=s[x]});S.rfi.items.splice(k+1,0,c)}
-else if(d.rm)delete S.profile[d.rm];else if(d.pm){PHPICK=null;const[a,i]=d.pm.split(':'),k=+i;if(a==='del')PH.splice(k,1);else{const j=a==='up'?k-1:k+1;if(j<0||j>=PH.length)return;[PH[k],PH[j]]=[PH[j],PH[k]]}savePH()}
+else if(d.rm)delete S.profile[d.rm];else if(d.pm){PHPICK=null;const[a,i]=d.pm.split(':'),k=+i;if(a==='del'){const[g]=PH.splice(k,1);const did=(SYNCROW[MODE]&&SYNCROW[MODE].id)||(DOCREV[MODE]&&DOCREV[MODE].id);if(g&&g.fileId&&did)PHDEL.push({kind:MODE,docId:did,fileId:g.fileId})}else{const j=a==='up'?k-1:k+1;if(j<0||j>=PH.length)return;[PH[k],PH[j]]=[PH[j],PH[k]]}savePH()}
 else return;save();draw()});
 $('#prt').addEventListener('click',()=>{
+{const miss=PH.filter(x=>!x.src).length;if(miss){alert('รูปยังโหลดไม่เสร็จ ('+miss+' รูป) — รอสักครู่แล้วกดพิมพ์อีกครั้ง');phKick();return}}
 let no;
 if(MODE==='rfi'){no=S.rfi.rfpno}else{no=TD().docno}
 no=String(no||'').trim();
@@ -468,10 +551,11 @@ if(!no){backToForm();/* empty number: generate it first (same path as #gendocno)
     if(window.matchMedia&&matchMedia('(pointer:coarse)').matches){alert('ได้เลขที่ '+String(MODE==='rfi'?S.rfi.rfpno:TD().docno).trim()+' แล้ว — กด พิมพ์ / PDF อีกครั้ง');return}
     doPrint()});return}
 doPrint()});
-$('#nxt').addEventListener('click',()=>{syncNow();const m=String(S.rfi.rfpno||'').match(/^(.*?)(\d+)$/);PH=[];savePH();S.rfi=Object.assign(D(),{rfpno:m?m[1]+String(+m[2]+1).padStart(m[2].length,'0'):S.rfi.rfpno||''});save();draw()});
+$('#nxt').addEventListener('click',()=>{syncNow();lkLeaveView();const m=String(S.rfi.rfpno||'').match(/^(.*?)(\d+)$/);PH=[];savePH();S.rfi=Object.assign(D(),{rfpno:m?m[1]+String(+m[2]+1).padStart(m[2].length,'0'):S.rfi.rfpno||''});save();draw()});
 $('#clr').addEventListener('click',e=>{const b=e.target;if(!armed){armed=1;b.textContent='กดอีกครั้งเพื่อยืนยัน';b.classList.add('danger');setTimeout(()=>{armed=0;b.textContent='ล้างฟอร์มนี้';b.classList.remove('danger')},3000);return}
 armed=0;b.textContent='ล้างฟอร์มนี้';b.classList.remove('danger');{const fm=$('#ftmore');if(fm){fm.open=false;const sm=fm.querySelector('summary');if(sm)sm.focus()}}
-syncNow();
+syncNow();lkReleaseLater();lkLeaveView();if(REC&&REC.kind===MODE){REC=null;setSyncMsg(MODE,'')}
+if(lkOn()){SYNCROW[MODE]=null;delete LKBASE[MODE];delete LKDIRTY[MODE]}/* a cleared form is no longer that document (undo finds it again by number) */
 let snap=null;try{snap=JSON.parse(JSON.stringify(MODE!=='rfi'?S.t[MODE]:S.rfi))}catch(err){snap=null}
 LASTCLEARED={mode:MODE,snap,photos:PH.slice()};
 const tm=$('#undotoastmsg');if(tm)tm.textContent='ล้างฟอร์ม "'+(TYPES[MODE]?TYPES[MODE].n:'RFI')+'" แล้ว';
@@ -549,7 +633,7 @@ ${photoEd()}
 ${sp.dl?`<datalist id="${sp.dl}">${FAT.map(x=>`<option value="${x}">`).join('')}</datalist>`:''}
 <details id="legacyrows" data-edsec="legacy"${LGOPEN?' open':''}><summary>แก้แบบรายการ (เดิม)</summary><h3>รายการทดสอบ</h3>${gs}<div class="rw">${flat?'':'<button class="btn" data-ta="addg">+ เพิ่มกลุ่ม</button>'}${hasP?'<button class="btn" data-ta="allp">ตั้ง “ผ่าน” ในช่องที่ว่างทั้งหมด</button>':''}</div></details>
 ${cfg}`}
-function flow(){flow0();try{if(DUPREADY)refreshDupMarks()}catch(e){setTimeout(()=>{throw e})}}
+function flow(){flow0();try{if(DUPREADY)refreshDupMarks()}catch(e){setTimeout(()=>{throw e})}lkPaint()}
 function flow0(){const sp=TYPES[MODE],D=TD(),p=S.profile,L=c=>esc(D.labels[c.k]||(c.lf?c.lf(D):c.l)),cs=sp.cols;
 const lead=(sp.no==='g'?1:0)+sp.g.length+(sp.no==='r'?1:0),nc=lead+cs.reduce((n,c)=>n+(c.t==='p'?2:1),0);
 const lg=k=>(p[k]?`<img src="${p[k]}" alt="">`:'')+`<span class="ctl no-print"><label class="up">${p[k]?'เปลี่ยนโลโก้':'+ อัปโหลดโลโก้'}<input type="file" accept="image/*" data-logo="${k}"></label>${p[k]?`<button class="up" data-rm="${k}">ลบ</button>`:''}</span>`;
@@ -615,7 +699,30 @@ const fresh=R.length===1&&!Object.values(R[0]).some(has),out=[];for(let i=0;i<n;
 save();draw()});
 S.t=S.t||{};let MODE=TYPES[S.mode]?S.mode:'rfi';
 const fts=$('#ftype');fts.innerHTML='<option value="rfi">Request for Inspection (INS) + แนบรูป</option>'+Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');fts.value=MODE;
-fts.addEventListener('change',()=>{syncNow();MODE=fts.value;S.mode=MODE;PHPICK=null;save();draw()});
+fts.addEventListener('change',()=>{syncNow();lkReleaseLater();MODE=fts.value;S.mode=MODE;PHPICK=null;save();draw()});
+/* gdb: the first sign-in on this device adopts the old un-suffixed drafts (mep-rfi-v2, mep-rfi-photos, mep-docphotos-*) for that
+   user once; then this user's own drafts are loaded. A different user signing in on a live page starts the page over.
+   A legacy key whose user key already exists stays where it is (an old tab may still be writing it, e.g. photos); it is only
+   ever offered to the user who adopted the legacy drafts first (gdb-legacy-by), never to the next account on this device. */
+function migrateLegacyDrafts(email){
+  try{
+    const sfx='@'+email,ks=[],by=localStorage.getItem('gdb-legacy-by');
+    if(by&&by!==email)return;
+    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k==='mep-rfi-v2'||k==='mep-rfi-photos'||((k.indexOf('mep-docphotos-')===0||k.indexOf('mep-drdraft-')===0)&&k.indexOf('@')<0))ks.push(k)}
+    if(ks.length&&!by)localStorage.setItem('gdb-legacy-by',email);
+    ks.forEach(k=>{if(localStorage.getItem(k+sfx)!==null)return;localStorage.setItem(k+sfx,localStorage.getItem(k));localStorage.removeItem(k)});
+  }catch(e){}
+}
+function adoptDrafts(email){
+  if(BACKEND!=='gdb'||LSUSER===email)return'same';
+  if(LSUSER){location.reload();return'reload'}
+  LSUSER=email;migrateLegacyDrafts(email);
+  loadDrafts();lkRevLoad();KBUNDO=null;LASTCLEARED=null;
+  MODE=TYPES[S.mode]?S.mode:'rfi';fts.value=MODE;PHPICK=null;
+  loadPhotos();try{DRD=null}catch(e){}
+  if(MODE!=='rfi')paper.innerHTML='';/* as at page load: the RFI sheet drawn before the sign-in must not stay behind a table form */
+  draw();
+  return'loaded'}
 
 /* ===== Document status log — shared via the db capability when this artifact is shared; falls back to per-browser storage when db is unavailable ===== */
 let showLog=false;
@@ -658,8 +765,9 @@ async function sha256hex(str){
   }catch(e){return null}
 }
 /* gdb: the same rule as Code.gs canEdit_ — enteredEmail if present, else the caller's users-tab name / old_names, else anyone */
-function gdbCanEdit(r){
-  if(isAdmin())return true;
+function gdbCanEdit(r){return isAdmin()||gdbOwns(r)}
+/* the row's owner (no admin override): enteredEmail, else the users-tab name / old_names, else anyone */
+function gdbOwns(r){
   if(!GME||!r)return false;
   if(r.enteredEmail)return String(r.enteredEmail).trim().toLowerCase()===GME.email;
   if(r.enteredName){const n=String(r.enteredName).trim(),L=GME.legacy||{usersName:'',oldNames:[]};return(!!L.usersName&&n===L.usersName)||(L.oldNames||[]).indexOf(n)>=0}
@@ -722,10 +830,12 @@ async function addProject(name){
 /* hold every open form as-is: nothing of it is written until the user really edits it */
 /* boot: page-load hold, which only protects a newer shared snapshot (see syncOnce) */
 function seedSyncHold(pid,boot){Object.keys(SYNCHOLD).forEach(k=>delete SYNCHOLD[k]);
-  SYNCHOLD.rfi={pid,boot,key:syncKey(pid,S.rfi)};Object.keys(S.t||{}).forEach(k=>{if(S.t[k])SYNCHOLD[k]={pid,boot,key:syncKey(pid,S.t[k])}})}
+  const hk=(k,o)=>syncKey(pid,phSnap(k,JSON.parse(JSON.stringify(o))));
+  SYNCHOLD.rfi={pid,boot,key:hk('rfi',S.rfi)};Object.keys(S.t||{}).forEach(k=>{if(S.t[k])SYNCHOLD[k]={pid,boot,key:hk(k,S.t[k])}})}
 function selectProject(p){
   if(!p)return;
   syncNow();/* flush pending edits into the OLD project first */
+  lkReleaseLater();
   saveCurProj(p);
   S.profile.name=p.name;save();
   /* switching project is not an edit: don't copy the open forms into the new project until the user really changes them */
@@ -781,7 +891,12 @@ function openProjectModal(allowCancel){
   m.style.display='flex';
 }
 /* local data move: every mep-* key except the admin flag, as one JSON file */
-function localDataSnapshot(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.indexOf('mep-')===0&&k!=='mep-isadmin')o[k]=localStorage.getItem(k)}}catch(e){}return o}
+/* the drafts (mep-rfi-v2, mep-rfi-photos, mep-docphotos-*, mep-drdraft-*, mep-docrev) are per user in gdb mode: an export carries the
+   signed-in user's own under the plain names and none of anybody else's; an import lands in the signed-in user's keys */
+const isDraftKey=k=>k==='mep-rfi-v2'||k==='mep-rfi-photos'||k==='mep-docrev'||k.indexOf('mep-docphotos-')===0||k.indexOf('mep-drdraft-')===0;
+function localDataSnapshot(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.indexOf('mep-')!==0||k==='mep-isadmin')continue;
+  if(BACKEND==='gdb'&&LSUSER){const sfx='@'+LSUSER;if(k.slice(-sfx.length)===sfx&&isDraftKey(k.slice(0,-sfx.length))){o[k.slice(0,-sfx.length)]=localStorage.getItem(k);continue}if(isDraftKey(k.indexOf('@')>0?k.slice(0,k.indexOf('@')):k))continue}/* another user's, or a legacy key left for an old tab */
+  o[k]=localStorage.getItem(k)}}catch(e){}return o}
 async function exportLocalData(){
   const dl=DOWNLOADS||(DOWNLOADS=blobDownloads()),err=$('#pj_err');
   try{await dl.save({filename:'tepuia-local-'+today().replace(/-/g,'')+'.json',data:JSON.stringify(localDataSnapshot())});if(err)err.textContent=''}
@@ -798,8 +913,9 @@ function importLocalData(file){
     const ks=o&&typeof o==='object'&&!Array.isArray(o)?Object.keys(o).filter(k=>k.indexOf('mep-')===0&&!IMPORT_SKIP(k)&&typeof o[k]==='string'):[];
     if(!ks.length){if(err)err.textContent='ไฟล์นี้ไม่ใช่ข้อมูลที่ส่งออกจากแอป';return}
     if(!confirm('นำเข้าข้อมูลจะทับข้อมูลในเครื่องที่ชื่อซ้ำกัน ('+ks.length+' รายการ) ต้องการดำเนินการต่อ?'))return;
-    const prev=ks.map(k=>[k,localStorage.getItem(k)]);
-    try{ks.forEach(k=>localStorage.setItem(k,o[k]))}
+    const dest=k=>(BACKEND==='gdb'&&LSUSER&&isDraftKey(k))?k+'@'+LSUSER:k;
+    const prev=ks.map(k=>[dest(k),localStorage.getItem(dest(k))]);
+    try{ks.forEach(k=>localStorage.setItem(dest(k),o[k]))}
     catch(e){
       prev.forEach(([k,v])=>{try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(_){}});
       if(err)err.textContent='นำเข้าไม่สำเร็จ (พื้นที่เก็บข้อมูลเต็ม?) — ไม่มีข้อมูลถูกเปลี่ยน: '+((e&&e.message)||'');return}
@@ -827,7 +943,7 @@ function renderWhoami(){
     html+='โปรเจกต์: <b>'+esc(CURPROJ.name)+'</b> <button id="changeproj" type="button">เปลี่ยนโปรเจกต์</button>';
   }
   if(BACKEND==='gdb'){
-    if(GME){if(html)html+=' &nbsp;|&nbsp; ';html+='คุณ: <b title="'+esc(GME.email)+'">'+esc(GME.name||GME.email)+'</b>'+(GME.admin?' <span class="adminbadge">🔑 ผู้ดูแล</span>':'')}
+    if(GME){if(html)html+=' &nbsp;|&nbsp; ';html+='<span id="usermenu"></span>'+(GME.admin?' <span class="adminbadge">🔑 ผู้ดูแล</span>':'')}
   }else if(MYNAME&&MYNAME.name){
     if(html)html+=' &nbsp;|&nbsp; ';
     html+='คุณ: <b>'+esc(MYNAME.name)+'</b>'+(MYNAME.role?' <span>('+esc(MYNAME.role)+')</span>':'')+' <button id="changename" type="button">เปลี่ยนชื่อ</button>';
@@ -836,6 +952,7 @@ function renderWhoami(){
       :' <button id="adminunlock" type="button">ปลดล็อกสิทธิ์ผู้ดูแล</button>';
   }
   el.innerHTML=html;
+  const um=$('#usermenu');if(um)USERMENU.mount(um,{beforeSignOut:umBefore});/* name + sign-out (gdb) */
 }
 function openAdminModal(){const m=$('#adminmodal');if(!m)return;$('#am_pin').value='';$('#am_err').textContent='';m.style.display='flex';setTimeout(()=>{const p=$('#am_pin');if(p)p.focus()},50)}
 function closeAdminModal(){const m=$('#adminmodal');if(m)m.style.display='none'}
@@ -931,6 +1048,7 @@ function applyLogSnap(snap){
   LOG=snap.docs.map(d=>Object.assign({id:d.id},d.data()||{}));
   LOG.sort((a,b)=>new Date(b.updatedAt||b.createdAt||0)-new Date(a.updatedAt||a.createdAt||0));
   saveLog();renderLog();checkDupe();refreshDupMarks();if(curView()==='cov')renderCoverage();
+  lkAdopt();lkSync();
 }
 /* ===== Google backend (BACKEND==='gdb'): sign-in gate, re-login bar, sync status ===== */
 let GSUBS=false;/* our onSnapshot subscriptions are live (GDB drops them on denied / sign-out) */
@@ -980,6 +1098,7 @@ async function gdbSignedIn(){
   let legacy={usersName:'',oldNames:[]};try{legacy=GDB.legacyNames()}catch(e){}
   GME={email,name:name||email,admin:!!admin,legacy};
   MYID=email;
+  if(adoptDrafts(email)==='reload')return;
   try{CANWRITE=await USERCAP.can('data.write')}catch(e){CANWRITE=null}
   gdbGate(false);gdbBar(false);
   if(!GSUBS){
@@ -1149,16 +1268,32 @@ let LEAVING=false,LEAVEFAIL=0;
 if(BACKEND==='claude'){const h=document.getElementById('homebtn');if(h)h.hidden=true}/* the old in-Claude copy has no home page */
 addEventListener('pageshow',e=>{if(!e.persisted)return;LEAVING=false;const n=document.getElementById('leavenotice');if(n)n.style.display='none'});/* back from the browser cache: the buttons work again */
 const unsynced=()=>Object.values(SYNCMSG).includes('ยังไม่ซิงก์');
+/* before sign-out / leaving: photos still going up to Drive get up to `ms` to finish (then the document syncs again with their
+   fileIds); true = every photo is on Drive */
+async function phSettle(ms){
+  phKick();const t0=Date.now(),up=PHUP.size;
+  while(PHUP.size&&Date.now()-t0<ms)await new Promise(r=>setTimeout(r,200));
+  if(up&&!PHUP.size){try{await syncNow();await SYNCQ}catch(e){}}
+  return !PHUP.size&&!Object.values(PHALL).some(L=>Array.isArray(L)&&L.some(phNeedUp))}
 async function leaveTo(href){
   if(LEAVING)return;
   LEAVING=true;
   if(BACKEND==='gdb'&&!LEGACY_READONLY&&Date.now()-LEAVEFAIL>10000){/* a second press within 10 s after a failure leaves anyway: the work stays in this device */
     leaveNotice('กำลังซิงก์ก่อนออก…',true);
     let r;try{r=await syncNow();await SYNCQ}catch(e){r='error'}
-    if(r==='error'||r==='noname'||SYNCT||unsynced()){LEAVING=false;LEAVEFAIL=Date.now();
-      leaveNotice(r==='noname'?'ยังไม่ได้ซิงก์ — เข้าสู่ระบบก่อน หรือกดอีกครั้งเพื่อออก (งานยังอยู่ในเครื่องนี้)':'ซิงก์ไม่สำเร็จ — งานยังอยู่ในเครื่องนี้ กดอีกครั้งเพื่อออก');return}
+    const ph=r==='error'||r==='noname'?true:await phSettle(15000);
+    if(r==='error'||r==='noname'||SYNCT||unsynced()||!ph){LEAVING=false;LEAVEFAIL=Date.now();
+      leaveNotice(r==='noname'?'ยังไม่ได้ซิงก์ — เข้าสู่ระบบก่อน หรือกดอีกครั้งเพื่อออก (งานยังอยู่ในเครื่องนี้)':!ph&&r!=='error'&&!SYNCT&&!unsynced()?'รูปยังขึ้น Drive ไม่ครบ — งานยังอยู่ในเครื่องนี้ กดอีกครั้งเพื่อออก':'ซิงก์ไม่สำเร็จ — งานยังอยู่ในเครื่องนี้ กดอีกครั้งเพื่อออก');return}
   }
+  await lkReleaseAll(3000);/* leaving: let go of the edit lock (best effort; it lapses after 30 minutes anyway) */
   location.href=href}
+/* sign-out: everything waiting to sync is pushed first; false = something stays on this device (the menu then asks) */
+async function umBefore(){
+  if(LEGACY_READONLY)return true;
+  let r;try{r=await syncNow();await SYNCQ}catch(e){r='error'}
+  const ph=r==='error'||r==='noname'?false:await phSettle(15000);/* photos not yet on Drive stay on this device too */
+  await lkReleaseAll(3000);/* the edit lock goes before signing out (the next account gets another token anyway) */
+  return !(r==='error'||r==='noname'||SYNCT||unsynced()||!ph)}
 function leaveNotice(t,stay){let n=document.getElementById('leavenotice');
   if(!n){n=document.createElement('div');n.id='leavenotice';n.className='no-print';n.setAttribute('role','alert');n.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9996;background:#5a1f1a;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px';document.body.appendChild(n)}
   n.textContent=t;n.style.display='block';clearTimeout(n._t);if(!stay)n._t=setTimeout(()=>{n.style.display='none'},6000)}
@@ -1171,17 +1306,20 @@ function syncNow(){
   if(LEGACY_READONLY||!PROJOK)return Promise.resolve('skip');
   /* capture the open form NOW: the caller may switch MODE right after (form switch flush) */
   const kind=MODE;let no,title,snap;
+  if(lkStop(kind))return Promise.resolve('skip');/* read-only view / recovery bar: nothing of this form goes to the shared copy */
   try{
     if(kind==='rfi'){no=S.rfi.rfpno;title=S.rfi.subject||'';snap=JSON.parse(JSON.stringify(S.rfi))}
     else{const D=TD();no=D.docno;title=D.title||TYPES[kind].title;snap=JSON.parse(JSON.stringify(D))}
+    phSnap(kind,snap);
   }catch(e){return Promise.resolve('skip')}
-  const c={kind,no:String(no||'').trim(),title,snap,pid:(CURPROJ&&CURPROJ.id)||'',name:myDisplayName(),bind:SYNCROW[kind],sent:SYNCSENT[kind]};
-  return syncEnqueue(()=>syncOnce(c)).catch(()=>{setSyncMsg(kind,'ยังไม่ซิงก์');return'error'})
+  const c={kind,no:String(no||'').trim(),title,snap,pid:(CURPROJ&&CURPROJ.id)||'',name:myDisplayName(),bind:SYNCROW[kind],sent:SYNCSENT[kind],gen:LKGEN[kind]||0};
+  return syncEnqueue(()=>syncOnce(c)).catch(()=>{setSyncMsg(kind,'ยังไม่ซิงก์');return'error'}).then(r=>{phAfterSync(kind,c,r);return r})
 }
 async function syncOnce(c){
   const{kind,no,title,snap,pid,name}=c;
   /* binding as it was when this sync was requested; data-logopen may rebind the form before we run */
-  const rebind=(id)=>{if(SYNCROW[kind]===c.bind){SYNCROW[kind]={id,no};SYNCSENT[kind]=key}};
+  const rebind=(id,rev)=>{c.id=id;if(SYNCROW[kind]===c.bind){SYNCROW[kind]={id,no};SYNCSENT[kind]=key;delete LKDIRTY[kind];if(rev!==undefined)lkSetRev(kind,id,rev);if(!lkHeld(id))lkSetBase(kind)}};
+  if((LKGEN[kind]||0)!==c.gen)return'skip';/* the form was reloaded from the shared copy since this was captured */
   const okMsg=t=>{const d=new Date(t||Date.now()),v=isNaN(d)?new Date():d;setSyncMsg(kind,'ซิงก์แล้ว '+String(v.getHours()).padStart(2,'0')+':'+String(v.getMinutes()).padStart(2,'0'))};
   if(!no||!docLocs(kind,snap).length){setSyncMsg(kind,'');return'skip'}
   if(!pid){setSyncMsg(kind,'');return'skip'}/* no current project (e.g. just deleted): never write a row with an empty projectId */
@@ -1192,14 +1330,16 @@ async function syncOnce(c){
   const hold=SYNCHOLD[kind];/* untouched since a project switch or page load (the queued flush to the old project has another pid and is unaffected) */
   if(hold&&hold.pid===pid){
     if(hold.key===key){const m=LOG.find(r=>same(r)&&noOf(r)===no);
-      if(m&&m.snapshot&&syncKey(pid,m.snapshot)===key){rebind(m.id);okMsg(m.updatedAt);return'synced'}
+      if(m&&m.snapshot&&syncKey(pid,m.snapshot)===key){rebind(m.id,+m.rev||0);okMsg(m.updatedAt);return'synced'}
       /* page-load hold guards only a by-number row with a DIFFERENT snapshot (stale local copy); a never-synced doc syncs normally.
          (decided after LOGINIT, checked above) */
       if(!hold.boot||m){setSyncMsg(kind,'');return'skip'}
     }
     delete SYNCHOLD[kind]}
   let bound=c.bind&&LOG.find(r=>r.id===c.bind.id);if(!same(bound))bound=null;
-  if(bound&&c.sent===key&&noOf(bound)===no){if(!/^ซิงก์แล้ว/.test(SYNCMSG[kind]||''))okMsg(bound.updatedAt);return'synced'}/* nothing changed since the last send (restore the message after e.g. a skipped rename) */
+  /* after a reload the binding is gone, the base rev is not: the row this draft was loaded from (a colleague's too) is still its row */
+  if(!bound&&!c.bind&&lkOn()&&DOCREV[kind]){const d=LOG.find(r=>r.id===DOCREV[kind].id);if(same(d)&&noOf(d)===no)bound=d}
+  if(bound&&c.sent===key&&noOf(bound)===no){c.id=bound.id;if(!/^ซิงก์แล้ว/.test(SYNCMSG[kind]||''))okMsg(bound.updatedAt);return'synced'}/* nothing changed since the last send (restore the message after e.g. a skipped rename) */
   if(c.bind&&!bound&&c.sent===key){setSyncMsg(kind,'');return'skip'}/* the bound row was deleted and nothing changed since: don't bring it back */
   let target=null,rename=false;
   if(bound&&noOf(bound)!==no&&canEditRow(bound)&&bound.status===STATUSES[0]&&!LOG.some(r=>r!==bound&&same(r)&&noOf(r)===no)){target=bound;rename=true}
@@ -1208,9 +1348,9 @@ async function syncOnce(c){
     /* the open document was renamed to the number of ANOTHER existing row: never overwrite it automatically
        (that stays a deliberate #savestatus press, which warns); keep checkDupe's red warning as it is */
     if(bound&&target&&target!==bound){setSyncMsg(kind,'เลขนี้มีเอกสารอื่นอยู่แล้ว — ไม่ได้ซิงก์');return'other'}
-    if(target&&!canEditRow(target)){setSyncMsg(kind,'เลขนี้เป็นของคนอื่น — ไม่ได้ซิงก์');return'foreign'}
+    if(target&&!canEditRow(target)&&!(lkOn()&&bound&&target===bound)){setSyncMsg(kind,'เลขนี้เป็นของคนอื่น — ไม่ได้ซิงก์');return'foreign'}/* a colleague's document opened here: edited under the lock */
     /* the row already holds exactly this snapshot (page reload, no-op save()): bind it, don't re-patch */
-    if(target&&target.snapshot&&syncKey(pid,target.snapshot)===key){rebind(target.id);if(SYNCROW[kind]&&SYNCROW[kind].id===target.id)okMsg(target.updatedAt);return'synced'}
+    if(target&&target.snapshot&&syncKey(pid,target.snapshot)===key){rebind(target.id,+target.rev||0);if(SYNCROW[kind]&&SYNCROW[kind].id===target.id)okMsg(target.updatedAt);return'synced'}
   }
   const now=new Date().toISOString();let row;
   try{
@@ -1218,18 +1358,26 @@ async function syncOnce(c){
       /* only these fields: never touch status / note / date, and never enteredName (the row's owner for canEditRow) —
          don't go through upsertLog, which rewrites title/status/enteredName */
       const patch=Object.assign({snapshot:snap,updatedAt:now,lastEditedName:name},title?{title}:{},rename?{no}:{},cloud?{editedBy:MYID}:{});
-      if(cloud)await DB.collection('doclog').doc(target.id).update(patch);
-      row=Object.assign({},target,patch);
+      let res;
+      if(cloud&&lkOn()){/* the edit lock first, then the write with this tab's token and the draft's own base rev (STALE guard) */
+        const er=await lkEnsure(kind,target.id);
+        if(er){if(er.code==='LOCKED'||er.code==='UNLOCKED_BY')return'locked';setSyncMsg(kind,'ยังไม่ซิงก์');return'error'}
+        if((LKGEN[kind]||0)!==c.gen)return'skip';
+        try{res=await DB.collection('doclog').doc(target.id).update(patch,{token:lkTok(),rev:lkRevFor(kind,target,snap)})}
+        catch(e){if(e&&(e.code==='LOCKED'||e.code==='UNLOCKED_BY'||e.code==='STALE')){lkRec(kind,target.id,e.code,(e.data||{}).unlockedName);return'locked'}throw e}
+      }else if(cloud)await DB.collection('doclog').doc(target.id).update(patch);
+      row=Object.assign({},target,patch);if(res&&res.rev!=null)row.rev=res.rev;
     }else{
       const body={kind,no,title:title||'',project:S.profile.name||'',projectId:pid,date:today(),status:STATUSES[0],note:'',createdAt:now,updatedAt:now,enteredName:name,snapshot:snap};
       if(cloud&&BACKEND==='gdb'){body.editedBy=MYID;if(GME)body.enteredEmail=GME.email;/* the server sets the same */
-        const pk='doclog|'+kind+'|'+pid+'|'+no,id=gdbPendId(pk,'g');await DB.collection('doclog').doc(id).set(body);delete GPEND[pk];row=Object.assign({id},body)}
+        const pk='doclog|'+kind+'|'+pid+'|'+no,id=gdbPendId(pk,'g');await DB.collection('doclog').doc(id).set(body);delete GPEND[pk];row=Object.assign({id,rev:0},body)}
       else if(cloud){body.editedBy=MYID;const ref=await DB.collection('doclog').add(body);row=Object.assign({id:ref.id},body)}
       else row=Object.assign({id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)},body);
     }
   }catch(e){setSyncMsg(kind,'ยังไม่ซิงก์');return'error'}
   logRemember(row);if(!cloud)saveLog();
-  rebind(row.id);
+  rebind(row.id,row.rev);
+  if(c.bind&&c.bind.id&&c.bind.id!==row.id&&lkHeld(c.bind.id))lkRelease(c.bind.id);/* moved to another row (e.g. a new number): one lock per tab */
   /* only touch the form's UI/photo cache if the form is still this document (not rebound by data-logopen meanwhile) */
   if(SYNCROW[kind]&&SYNCROW[kind].id===row.id){
     okMsg();
@@ -1238,6 +1386,219 @@ async function syncOnce(c){
   if(showLog)renderLog();
   return'synced'
 }
+/* ===== doclog edit lock (Code.gs whoami.lockApi; docs/superpowers/specs/2026-12-14-handover-design.md) =====
+   One lock per tab (GDB.lock.token()), taken at the FIRST EDIT of a document bound to a doclog row (SYNCROW) — opening one takes
+   nothing — and released on บันทึก, opening another document, switching form kind, ล้างฟอร์มนี้, sign-out and leaving; beat every
+   5 min while visible and edited in the last 25 min; let go after 30 min untouched and synced clean. Off (today's behaviour) against an old Code.gs, and on the claude / local backends.
+     LKS[id]      {kind, st:'taking'|'held'|'off', p, at, until}  this tab's lock per row ('off' = the last take failed offline)
+     LKBASE[kind] {id, key, doc, ph}  the bound document as loaded / last synced while not held: a refused first edit goes back to it
+     DOCREV[kind] {id, rev}  the rev the local draft was loaded / last synced from, kept with the drafts (lsKey): every snapshot
+                  write sends it (STALE guard); a lockTake rev is adopted only while the draft holds no unsynced change
+     LKGEN[kind]  bumped whenever the form is reloaded from the shared copy: older captured syncs are dropped
+     RO   {kind, id, name, same}  read-only view of a document another tab is editing (mirrors the shared copy on every poll)
+     REC  {kind, id, code, name}  the recovery bar (LOCKED / UNLOCKED_BY / STALE): the local work is kept, nothing is synced */
+function lkOn(){try{return BACKEND==='gdb'&&!LEGACY_READONLY&&!!GME&&!!(window.GDB&&GDB.lock&&GDB.lock.supported())}catch(e){return false}}
+function lkTok(){return GDB.lock.token()}
+function lkHeld(id){return !!(LKS[id]&&LKS[id].st==='held')}
+function lkDocOf(kind){return kind==='rfi'?S.rfi:((S.t&&S.t[kind])||null)}
+function lkKey(kind){const o=lkDocOf(kind);if(!o)return'';try{return syncKey((CURPROJ&&CURPROJ.id)||'',phSnap(kind,JSON.parse(JSON.stringify(o))))}catch(e){return''}}
+function lkRevLoad(){try{const x=JSON.parse(lsGet('mep-docrev')||'{}');DOCREV=x&&typeof x==='object'&&!Array.isArray(x)?x:{}}catch(e){DOCREV={}}}
+function lkSetRev(kind,id,rev){DOCREV[kind]={id,rev:+rev||0};lsSet('mep-docrev',JSON.stringify(DOCREV))}
+/* the base rev a snapshot write sends: the draft's own (DOCREV); unknown (a draft from before DOCREV, an import, an existing number
+   typed in) -> -1, which the server lets through only while nobody else wrote the stored snapshot; unless the draft IS that snapshot */
+function lkRevFor(kind,row,snap){const d=DOCREV[kind];if(d&&d.id===row.id)return d.rev;
+  try{if(snap&&row.snapshot&&syncKey(row.projectId||'',row.snapshot)===syncKey(row.projectId||'',snap))return +row.rev||0}catch(e){}return -1}
+function lkSetBase(kind){const b=SYNCROW[kind];if(!lkOn()||!b||!b.id){delete LKBASE[kind];return}const o=lkDocOf(kind);
+  LKBASE[kind]={id:b.id,key:lkKey(kind),doc:o?JSON.stringify(o):null,ph:(PHALL[kind]||[]).map(x=>Object.assign({},x))}}
+function lkLive(r){return !!(r&&r.lockToken&&Date.parse(r.lockedUntil)>Date.now())}
+function lkOther(r){return lkLive(r)&&r.lockToken!==lkTok()}
+function lkHHMM(iso){const d=new Date(iso);return isNaN(d)?'':String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function lkLockedText(d){return'🔒 กำลังแก้โดย '+(d.lockedName||d.lockedBy||'')+' (ถึง '+lkHHMM(d.lockedUntil)+')'}
+function lkRoOf(kind,id,d){return{kind,id,name:String(d.lockedName||d.lockedBy||''),same:!!(GME&&String(d.lockedBy||'').trim().toLowerCase()===GME.email)}}
+function lkRoNow(kind){const b=SYNCROW[kind];return !!(RO&&RO.kind===kind&&b&&b.id===RO.id)}
+function lkStop(kind){return lkOn()&&(lkRoNow(kind)||!!(REC&&REC.kind===kind))}
+function lkMine(r){return gdbOwns(r)}
+function lkBarText(){if(REC&&REC.kind===MODE)return REC.code==='UNLOCKED_BY'?'ถูกปลดล็อกโดย '+(REC.name||'ผู้ดูแล')+' — งานล่าสุดของคุณยังไม่ถูกบันทึก':'มีคนบันทึกฉบับใหม่กว่าแล้ว — งานล่าสุดของคุณยังไม่ถูกบันทึก';
+  if(lkRoNow(MODE))return RO.same?'คุณเปิดแก้เอกสารนี้อยู่ที่อีกเครื่อง':RO.name+' กำลังแก้เอกสารนี้ — เปิดดูได้อย่างเดียว';return''}
+function lkPersist(){lsSet('mep-rfi-v2',JSON.stringify(S));lsSet('mep-rfi-photos',JSON.stringify(PHALL))}
+/* load a doclog row's snapshot into its form slot (open / mirror / โหลดฉบับล่าสุด); never through save(), so it is not an edit */
+function docLoad(kind,row){let snap;try{snap=JSON.parse(JSON.stringify(row.snapshot))}catch(e){snap=null}if(!snap)return false;
+  const dphotos=snap.photos;delete snap.photos;delete snap.photosPending;phDelDrop(kind);
+  if(kind==='rfi')S.rfi=Object.assign(D(),snap);else{S.t=S.t||{};S.t[kind]=Object.assign(newD(kind),snap)}
+  BASEDOC[kind]=String((kind==='rfi'?snap.rfpno:snap.docno)||'').trim();
+  SYNCROW[kind]={id:row.id,no:String(row.no||'').trim()};
+  /* photos: the document's Drive photos (local copy where there is one, else downloaded), plus local-only ones still to upload */
+  PHALL[kind]=phForOpen(row,dphotos);if(kind===MODE){PH=PHALL[kind];PHPICK=null;PHMSG=''}
+  /* what the shared copy holds, built the way a sync builds it (phSnap): an untouched document never looks changed */
+  try{SYNCSENT[kind]=syncKey(row.projectId||'',phSnap(kind,JSON.parse(JSON.stringify(lkDocOf(kind)))))}catch(e){SYNCSENT[kind]=null}
+  lkSetRev(kind,row.id,+row.rev||0);LKGEN[kind]=(LKGEN[kind]||0)+1;delete LKDIRTY[kind];lkSetBase(kind);lkPersist();return true}
+/* the open document went back to LKBASE (a refused / read-only edit is not kept) */
+function lkRevert(kind){const B=LKBASE[kind];if(!B||!B.doc)return false;const o=JSON.parse(B.doc);
+  if(kind==='rfi')S.rfi=o;else{S.t=S.t||{};S.t[kind]=o}
+  PHALL[kind]=B.ph.map(x=>Object.assign({},x));if(kind===MODE){PH=PHALL[kind];PHPICK=null}phDelDrop(kind);
+  setTimeout(()=>{if(MODE===kind)draw()});return true}
+/* called by save() / savePH() after a change to the open form. true = the change was undone (read-only view) */
+function lkGate(){if(!lkOn())return false;const kind=MODE,b=SYNCROW[kind];if(!b||!b.id)return false;
+  {const r=LOG.find(x=>x.id===b.id);if(r&&(r.projectId||'')!==((CURPROJ&&CURPROJ.id)||''))return false}/* a row of another project (switched): not this form's any more */
+  if(REC&&REC.kind===kind)return false;/* recovery bar: edits stay in this device until the user picks one of its buttons */
+  const L=LKS[b.id];if(L&&L.st==='held'){const k=lkKey(kind);if(k!==L.k){L.k=k;L.ed=Date.now()}return false}/* an edit: keeps the lock beating */
+  const key=lkKey(kind),B=LKBASE[kind];
+  if(key===SYNCSENT[kind]||(B&&B.id===b.id&&B.key===key)){if(!B||B.id!==b.id)lkSetBase(kind);return false}/* not a change */
+  if(lkRoNow(kind))return lkRevert(kind);
+  if(!String((kind==='rfi'?S.rfi.rfpno:(lkDocOf(kind)||{}).docno)||'').trim())return false;/* no number: nothing will sync (ล้างฟอร์มนี้) */
+  if(L&&L.st==='taking'){if(key!==L.key0)L.extra=true;return false}/* typed while lockTake is on its way: kept */
+  if(L&&L.st==='off'&&Date.now()-L.at<10000){LKDIRTY[kind]=b.id;return false}
+  lkTake(kind,b.id,true);return false}
+/* lockTake for row `id` of form `kind`. fromEdit: the first edit of a clean document, which goes back to LKBASE if refused */
+/* "pristine" = the draft holds nothing unsynced except (fromEdit) the one edit that asked for the lock: only then may a refused
+   lock undo that edit, or a newer shared copy replace it. Edits kept without the lock (offline, typed meanwhile) are never thrown away. */
+function lkTake(kind,id,fromEdit){
+  const old=LKS[id];if(old&&old.st==='taking')return old.p;
+  const B=LKBASE[kind],pre=fromEdit?(LKDIRTY[kind]!==id&&!!(B&&B.id===id&&B.key===SYNCSENT[kind])):lkKey(kind)===SYNCSENT[kind];
+  const L={kind,st:'taking',at:Date.now(),key0:fromEdit?lkKey(kind):null};LKS[id]=L;
+  const pristine=()=>pre&&(fromEdit?(!L.extra&&lkKey(kind)===L.key0):lkKey(kind)===SYNCSENT[kind]);
+  L.p=GDB.lock.take(id,lkTok()).then(d=>{
+    if(LKS[id]!==L)return d;
+    L.st='held';L.until=d.lockedUntil;L.ed=Date.now();const dr=DOCREV[kind];
+    if(!(dr&&dr.id===id)){if(pristine())lkSetRev(kind,id,d.rev);return d}
+    if(d.rev!==dr.rev&&pristine())return lkRefresh(kind,id,pristine).then(()=>d);/* the shared copy moved on while this draft was clean */
+    return d/* moved on under unsynced edits: the base stays, the write is refused STALE (recovery bar) */
+  },e=>{
+    if(LKS[id]===L)delete LKS[id];const c=e&&e.code;
+    if(c==='LOCKED'||c==='UNLOCKED_BY')lkRefused(kind,id,e,fromEdit&&pristine());
+    else{if(fromEdit)LKDIRTY[kind]=id;if(!LKS[id])LKS[id]={kind,st:'off',at:Date.now()}}/* offline: the edit stays, unsynced */
+    throw e});
+  L.p.catch(()=>{});return L.p}
+/* a sync needs the lock: null when held, else the error (LOCKED / UNLOCKED_BY already handled) */
+async function lkEnsure(kind,id){const L=LKS[id];if(L&&L.st==='held')return null;
+  try{await(L&&L.st==='taking'?L.p:lkTake(kind,id,false));return lkHeld(id)?null:{code:'OFFLINE'}}catch(e){return e||{code:'OFFLINE'}}}
+/* lockTake's rev differs from the clean draft's base: same content (only status / note moved) -> adopt it, keep the edit;
+   newer content -> load it (the first edit is not kept) */
+async function lkRefresh(kind,id,pristine){let doc=null;try{const g=await DB.collection('doclog').doc(id).get();if(g.exists)doc=Object.assign({id},g.data())}catch(e){}
+  if(!doc||!doc.snapshot||!(SYNCROW[kind]&&SYNCROW[kind].id===id))return;
+  if(syncKey(doc.projectId||'',doc.snapshot)===SYNCSENT[kind]){lkSetRev(kind,id,+doc.rev||0);return}
+  if(!pristine())return;/* more was typed meanwhile: keep it; its write is refused STALE (recovery bar) */
+  docLoad(kind,doc);if(MODE===kind)draw();leaveNotice('มีคนบันทึกฉบับใหม่กว่าแล้ว — โหลดฉบับล่าสุดให้แล้ว')}
+function lkRefused(kind,id,e,revert){const d=(e&&e.data)||{};
+  if(e.code!=='UNLOCKED_BY'&&revert&&SYNCROW[kind]&&SYNCROW[kind].id===id&&lkRevert(kind)){
+    RO=lkRoOf(kind,id,d);LKGEN[kind]=(LKGEN[kind]||0)+1;lkPersist();if(MODE===kind)draw();return}
+  lkRec(kind,id,e.code,d.unlockedName)}
+function lkRec(kind,id,code,name){if(LKS[id])delete LKS[id];REC={kind,id,code,name:String(name||'')};if(RO&&RO.kind===kind)RO=null;
+  setSyncMsg(kind,'ยังไม่ซิงก์');if(MODE===kind)lkPaint()}
+function lkRelease(id){const L=LKS[id];if(!L||L.st!=='held')return Promise.resolve();delete LKS[id];
+  const k=L.kind;if(SYNCROW[k]&&SYNCROW[k].id===id)lkSetBase(k);
+  return GDB.lock.release(id,lkTok()).then(()=>{},()=>{})}
+function lkReleaseAll(ms){const p=Promise.all(Object.keys(LKS).map(lkRelease));return ms?Promise.race([p,new Promise(r=>setTimeout(r,ms))]):p}
+/* the locks held right now, released once the queued syncs (the flush of the form being left) are done */
+function lkReleaseLater(){if(!lkOn())return;const ids=Object.keys(LKS).filter(lkHeld);if(ids.length)syncEnqueue(()=>Promise.all(ids.map(lkRelease)))}
+/* starting a new document from a read-only view: it is no longer that document */
+function lkLeaveView(){if(lkRoNow(MODE)){RO=null;SYNCROW[MODE]=null;delete LKBASE[MODE]}}
+function lkLost(id,e){const L=LKS[id];if(!L)return;delete LKS[id];const k=L.kind;if(!(SYNCROW[k]&&SYNCROW[k].id===id))return;
+  if(e.code==='UNLOCKED_BY'||lkKey(k)!==SYNCSENT[k]){lkRec(k,id,e.code==='UNLOCKED_BY'?'UNLOCKED_BY':'LOCKED',(e.data||{}).unlockedName);return}
+  lkSetBase(k);RO=lkRoOf(k,id,e.data||{});if(MODE===k)draw()}
+/* after a reload this tab may still hold locks (its token is kept in sessionStorage): the first doclog list after sign-in shows
+   them, and they are taken back into LKS so heartbeat, บันทึก, sign-out and leaving release them. Once only: later lists may
+   still show a lock this tab has just released. */
+let LKADOPTED=false;
+function lkAdopt(){if(LKADOPTED||!lkOn())return;LKADOPTED=true;const t=lkTok();
+  LOG.forEach(r=>{if(r.lockToken===t&&String(r.lockedBy||'').toLowerCase()===GME.email&&!LKS[r.id])LKS[r.id]={kind:r.kind,st:'held',at:Date.now(),ed:Date.now(),until:r.lockedUntil}})}
+/* a lock beats only while its document was edited in the last LKBEATMS; a document synced clean and untouched for LKIDLEMS lets
+   go of its lock (it stays editable: the next edit takes it again), so a PC left open does not hold a colleague's document all day */
+const LKBEATMS=25*60*1000,LKIDLEMS=30*60*1000;
+const lkIdleFor=L=>Date.now()-(L.ed||L.at||0);
+function lkBeatAll(){if(!lkOn()||document.visibilityState==='hidden')return;
+  Object.keys(LKS).filter(id=>lkHeld(id)&&lkIdleFor(LKS[id])<LKBEATMS).forEach(id=>{const L=LKS[id];GDB.lock.beat(id,lkTok()).then(d=>{if(LKS[id]===L)L.until=d.lockedUntil},e=>{if(LKS[id]===L&&e&&(e.code==='LOCKED'||e.code==='UNLOCKED_BY'))lkLost(id,e)})})}
+setInterval(lkBeatAll,5*60*1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){lkBeatAll();lkSync()}});
+function lkIdle(){if(!lkOn())return;
+  Object.keys(LKS).filter(lkHeld).forEach(id=>{const L=LKS[id],k=L.kind;if(lkIdleFor(L)<LKIDLEMS)return;
+    const open=!!(SYNCROW[k]&&SYNCROW[k].id===id);
+    if(open&&(lkKey(k)!==SYNCSENT[k]||(k===MODE&&SYNCT)))return;/* unsynced work: no beat, the lock lapses on its own */
+    lkRelease(id)})}
+setInterval(()=>{lkIdle();lkSync()},15000);/* a lock that lapsed (no poll change shows that) */
+/* after every doclog poll: the read-only view follows the shared copy and ends when the lock goes; a clean, unlocked form
+   catches up with a newer shared copy; someone taking the lock turns a clean form read-only */
+function lkSync(){if(!lkOn())return;const kind=MODE,b=SYNCROW[kind];if(!(b&&b.id)&&!(REC&&REC.kind===kind))return;
+  if(REC&&REC.kind===kind){/* LOCKED bar: once that lock is gone, try again (a newer shared copy then turns it into STALE) */
+    const q=LOG.find(x=>x.id===REC.id);if(REC.code==='LOCKED'&&q&&!lkOther(q)){REC=null;setSyncMsg(kind,'');lkPaint();syncNow()}return}
+  const r=LOG.find(x=>x.id===b.id);if(!r)return;
+  const L=LKS[b.id];if(L&&L.st!=='off')return;
+  const isRO=lkRoNow(kind);
+  if(!isRO){const a=document.activeElement;if(EDPEND||SYNCT||(a&&a.closest&&a.closest('#paper,#flow,#ed'))||lkKey(kind)!==SYNCSENT[kind])return}
+  let ch=false;const dr=DOCREV[kind];
+  if(r.snapshot&&!(dr&&dr.id===r.id&&dr.rev===(+r.rev||0))){
+    if(syncKey(r.projectId||'',r.snapshot)===SYNCSENT[kind])lkSetRev(kind,r.id,+r.rev||0);else{docLoad(kind,r);ch=true}}
+  const ro=lkOther(r)?lkRoOf(kind,r.id,r):null;
+  if(JSON.stringify(ro)!==JSON.stringify(isRO?RO:null)){RO=ro;if(!ro)lkSetBase(kind);ch=true}
+  if(ch)draw()}
+/* banner / recovery bar, owner label, and the read-only form (nothing editable; printing still works) */
+function lkPaint(){const kind=MODE;let ro=false,t='';try{ro=lkRoNow(kind)&&lkOn();t=lkOn()?lkBarText():''}catch(e){return}
+  let bar=document.getElementById('lkbar');
+  if(!bar&&t){const ft=document.querySelector('.pv .ftool');if(ft){bar=document.createElement('div');bar.id='lkbar';bar.className='no-print';bar.setAttribute('role','status');ft.insertAdjacentElement('afterend',bar)}}
+  if(bar){const rec=!!t&&!ro;bar.hidden=!t;bar.classList.toggle('rec',rec);
+    if(t&&bar.dataset.t!==t+rec){bar.dataset.t=t+rec;bar.textContent='';const sp=document.createElement('span');sp.textContent=t;bar.appendChild(sp);
+      if(rec)[['lkload','โหลดฉบับล่าสุด'],['lkcopy','คัดลอกเป็นฉบับใหม่']].forEach(([k,l])=>{const bt=document.createElement('button');bt.type='button';bt.className='btn';bt.dataset[k]='1';bt.textContent=l;bar.appendChild(bt)})}
+    if(!t)bar.dataset.t=''}
+  const ow=document.getElementById('docowner');
+  if(ow){let r=null;try{const b=SYNCROW[kind];r=lkOn()&&b&&b.id?LOG.find(x=>x.id===b.id):null}catch(e){}
+    const show=!!(r&&!lkMine(r));ow.hidden=!show;ow.textContent=show?'เอกสารของ '+(r.enteredName||r.enteredEmail||''):''}
+  document.body.classList.toggle('rodoc',ro);
+  if(ro){document.querySelectorAll('#paper [contenteditable],#flow [contenteditable]').forEach(e=>e.setAttribute('contenteditable','false'));
+    document.querySelectorAll('#ed input,#ed select,#ed textarea,#ed button').forEach(e=>{e.disabled=true})}
+  ['savestatus','gendocno'].forEach(id=>{const e=document.getElementById(id);if(!e)return;if(ro){if(!e.disabled){e.disabled=true;e.dataset.lkoff='1'}}else if(e.dataset.lkoff){e.disabled=false;delete e.dataset.lkoff}})}
+/* read-only view: stop the form's own editing handlers before they run (save()'s revert is the safety net) */
+['pointerdown','click','keydown','paste','drop','dragstart','cut'].forEach(ev=>document.addEventListener(ev,e=>{
+  if(!document.body.classList.contains('rodoc'))return;const t=e.target;if(!t||!t.closest)return;
+  if(!t.closest('#paper,#flow,#ed,#photos,#fillh,#fillbox'))return;
+  if(ev==='keydown'){const k=e.key;if(e.ctrlKey||e.metaKey){if(!/^[dzxvy]$/i.test(k))return}else if(!(k.length===1||k==='Delete'||k==='Backspace'||k==='Enter'))return}
+  if(ev==='click'&&t.closest('summary'))return;/* sections still open and close */
+  e.preventDefault();e.stopImmediatePropagation()},true));
+document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
+  if(t.closest('[data-lkload]')){lkLoadLatest();return}
+  if(t.closest('[data-lkcopy]')){lkCopyNew();return}});
+/* after UNLOCKED_BY this tab's token can never retake: a new edit session gets a new token (other locks go with the old one) */
+function lkNewSession(){if(!(REC&&REC.code==='UNLOCKED_BY'))return;const old=lkTok();
+  Object.keys(LKS).forEach(id=>{if(lkHeld(id))GDB.lock.release(id,old).catch(()=>{});delete LKS[id]});GDB.lock.newToken()}
+async function lkLoadLatest(){const R=REC;if(!R||R.kind!==MODE)return;const kind=R.kind;let doc=null;
+  try{const g=await DB.collection('doclog').doc(R.id).get();if(g.exists)doc=Object.assign({id:R.id},g.data())}catch(e){}
+  if(!doc){const r=LOG.find(x=>x.id===R.id);doc=r||null}
+  if(!doc||!doc.snapshot){leaveNotice('โหลดฉบับล่าสุดไม่สำเร็จ — ลองอีกครั้ง');return}
+  if(REC!==R)return;
+  lkNewSession();REC=null;docLoad(kind,doc);RO=lkOther(doc)?lkRoOf(kind,doc.id,doc):null;
+  okSync(kind,doc.updatedAt);draw()}
+async function lkCopyNew(){const R=REC;if(!R||R.kind!==MODE)return;const kind=R.kind,bt=document.querySelector('[data-lkcopy]');
+  /* the copy re-uploads every photo from its local copy: wait for downloads still running; one that failed is left out */
+  const miss=(PHALL[kind]||[]).filter(x=>!x.src);
+  if(miss.some(x=>!PHFAIL.has(x))){leaveNotice('รูปยังโหลดไม่เสร็จ — รอสักครู่แล้วกดอีกครั้ง');phKick();return}
+  if(bt)bt.disabled=true;
+  let r;try{r=await nextDocNumber(kind)}catch(e){r=null}
+  if(bt)bt.disabled=false;
+  if(!r||REC!==R||MODE!==kind){if(!r)leaveNotice('สร้างเลขที่ใหม่ไม่สำเร็จ — ลองอีกครั้ง');return}
+  lkNewSession();REC=null;
+  if(kind==='rfi')S.rfi.rfpno=r.no;else TD().docno=r.no;
+  SYNCROW[kind]=null;SYNCSENT[kind]=null;delete SYNCHOLD[kind];delete LKBASE[kind];delete LKDIRTY[kind];delete DOCREV[kind];lsSet('mep-docrev',JSON.stringify(DOCREV));
+  /* the copy's photos are its own Drive files (uploaded again): removing one there must not delete the original's */
+  PHALL[kind]=(PHALL[kind]||[]).filter(x=>x.src).map(x=>({src:x.src,cap:x.cap||'',pending:true}));if(kind===MODE)PH=PHALL[kind];lsSet('mep-rfi-photos',JSON.stringify(PHALL));
+  BASEDOC[kind]=r.no;setSyncMsg(kind,'');save();draw();syncNow();
+  leaveNotice('คัดลอกเป็นฉบับใหม่แล้ว: '+r.no+(miss.length?' (ไม่รวมรูปที่โหลดไม่ได้ '+miss.length+' รูป)':''))}
+function okSync(kind,t){const d=new Date(t||Date.now()),v=isNaN(d)?new Date():d;setSyncMsg(kind,'ซิงก์แล้ว '+String(v.getHours()).padStart(2,'0')+':'+String(v.getMinutes()).padStart(2,'0'))}
+/* open a doclog row's document (own or a colleague's): the form being replaced is synced first (a failed sync blocks the open),
+   this tab's lock is let go, and the document opens read-only while another tab holds its lock */
+async function logOpen(row){const kind=row.kind;
+  if(lkOn()&&REC&&REC.kind===kind){if(MODE!==kind){MODE=kind;S.mode=MODE;const f=$('#ftype');if(f)f.value=kind}showLog=false;document.body.classList.remove('logm','covm');syncTabs();draw();return}
+  let r;try{r=await syncNow();await SYNCQ}catch(e){r='error'}
+  if(r==='other'||r==='foreign'){leaveNotice((r==='foreign'?'เลขนี้เป็นของคนอื่น':'เลขนี้มีเอกสารอื่นอยู่แล้ว')+' — ไม่ได้ซิงก์ งานยังอยู่ในเครื่องนี้ (เปลี่ยนเลขที่ก่อนเปิดเอกสารอื่น)');return}
+  if(r==='error'||r==='locked'||(lkOn()&&REC&&REC.kind===kind)){leaveNotice(r==='locked'||REC?'งานล่าสุดของคุณยังไม่ถูกบันทึก — เลือกที่แถบด้านบนก่อน':'ซิงก์ไม่สำเร็จ — งานยังอยู่ในเครื่องนี้');
+    if(r==='locked'||REC){showLog=false;document.body.classList.remove('logm','covm');syncTabs();draw()}return}
+  if(lkOn())await lkReleaseAll(3000);
+  const cur=LOG.find(x=>x.id===row.id)||row;if(!cur.snapshot)return;
+  if(RO&&RO.kind===kind)RO=null;
+  if(!docLoad(kind,cur))return;
+  if(lkOn()&&lkOther(cur))RO=lkRoOf(kind,cur.id,cur);
+  MODE=kind;S.mode=MODE;lsSet('mep-rfi-v2',JSON.stringify(S));setSyncMsg(kind,'');
+  const ftsel=$('#ftype');if(ftsel)ftsel.value=kind;
+  showLog=false;document.body.classList.remove('logm','covm');syncTabs();
+  draw();scheduleSync()}
 async function upsertLog(kind,no,title,status,extra){
   if(LEGACY_READONLY)return null;
   no=String(no||'').trim();if(!no)return null;
@@ -1249,8 +1610,11 @@ async function upsertLog(kind,no,title,status,extra){
     try{
       if(row){
         const patch=Object.assign({project:S.profile.name||'',projectId:pid,updatedAt:now,editedBy:MYID,lastEditedName:myDisplayName()},row.enteredName?{}:{enteredName:myDisplayName()},(title!==undefined&&title!=='')?{title}:{},status?{status}:{},extra||{});
-        await DB.collection('doclog').doc(row.id).update(patch);
-        return Object.assign({},row,patch);
+        /* gdb with the edit lock: this tab's token; a content write (snapshot) also carries its base rev (STALE guard) */
+        const ref=DB.collection('doclog').doc(row.id),o=lkOn()?Object.assign({token:lkTok()},patch.snapshot!==undefined?{rev:lkRevFor(kind,row,patch.snapshot)}:{}):null;
+        const res=o?await ref.update(patch,o):await ref.update(patch),out=Object.assign({},row,patch);
+        if(res&&res.rev!=null){out.rev=res.rev;if(o&&o.rev!=null)lkSetRev(kind,row.id,res.rev)}
+        return out;
       }
       const body=Object.assign({kind,no,title:title||'',project:S.profile.name||'',projectId:pid,date:today(),status:status||STATUSES[1],note:'',createdAt:now,updatedAt:now,editedBy:MYID,enteredName:myDisplayName()},extra||{});
       if(BACKEND==='gdb'){if(GME)body.enteredEmail=GME.email;const pk='doclog|'+kind+'|'+pid+'|'+no,id=gdbPendId(pk,'g');await DB.collection('doclog').doc(id).set(body);delete GPEND[pk];return Object.assign({id},body)}
@@ -1294,6 +1658,7 @@ function genDocNo1(){
 async function saveCurrentDocStatus(){
   if(roBlock('savestatusmsg'))return;
   const msg=$('#savestatusmsg'),btn=$('#savestatus');let kind=MODE,no,title,snapshot;
+  if(lkStop(kind)){if(msg){msg.textContent=lkBarText();msg.style.color='#B3261E'}return}/* read-only view / recovery bar */
   if(MODE==='rfi'){no=S.rfi.rfpno;title=S.rfi.subject||'';snapshot=S.rfi}else{const D=TD();no=D.docno;title=D.title||TYPES[MODE].title;snapshot=D}
   no=String(no||'').trim();
   if(!no){/* empty: generate it the same way as #gendocno, then carry on; if that fails nothing is saved */
@@ -1304,13 +1669,30 @@ async function saveCurrentDocStatus(){
     if(ok){no=String(MODE==='rfi'?S.rfi.rfpno:TD().docno).trim();if(MODE==='rfi'){title=S.rfi.subject||'';snapshot=S.rfi}else{snapshot=TD()}}}
   if(!no){if(msg){msg.textContent=MODE==='rfi'?'กรุณาใส่ RFP No. ก่อนบันทึกสถานะ':'กรุณาใส่เลขที่เอกสารก่อนบันทึกสถานะ';msg.style.color='#B3261E'}return}
   if(btn)btn.disabled=true;if(msg){msg.textContent='กำลังบันทึก...';msg.style.color='var(--mute)'}
-  let snap;try{snap=JSON.parse(JSON.stringify(snapshot))}catch(e){snap=null}
-  await syncNow();/* sync path first: a renamed own 'รอส่ง' row moves its number instead of upsertLog creating a second row */
+  let snap;try{snap=phSnap(kind,JSON.parse(JSON.stringify(snapshot)))}catch(e){snap=null}
+  if(lkOn())delete SYNCHOLD[kind];/* a deliberate บันทึก: the page-load hold only guards autosync */
+  const sr=await syncNow();/* sync path first: a renamed own 'รอส่ง' row moves its number instead of upsertLog creating a second row */
   const pid=(CURPROJ&&CURPROJ.id)||'';
+  if(lkOn()){
+    if(REC&&REC.kind===kind){if(btn)btn.disabled=false;if(msg){msg.textContent=lkBarText();msg.style.color='#B3261E'}return}
+    const bd=SYNCROW[kind],brow=bd&&bd.id&&LOG.find(r=>r.id===bd.id);
+    if(brow&&!canEditRow(brow)){/* a colleague's document: only its content is ours to save (the sync above); then let go of the lock */
+      if(btn)btn.disabled=false;
+      if(sr!=='synced'&&!(sr==='skip'&&lkKey(kind)===SYNCSENT[kind])){if(msg){msg.textContent='บันทึกไม่สำเร็จ'+(SYNCMSG[kind]?' — '+SYNCMSG[kind]:'');msg.style.color='#B3261E'}return}
+      await lkRelease(brow.id);
+      if(msg){msg.textContent='บันทึกแล้ว ✓ เลขที่ '+no;msg.style.color='#0B6B2E'}
+      if(showLog)renderLog();return}
+    /* own document already synced and unchanged: status only, its content stays as the shared copy has it */
+    if(brow&&String(brow.no||'').trim()===no&&lkKey(kind)===SYNCSENT[kind])snap=null;
+  }
   const row=await syncEnqueue(async()=>{const r=await upsertLog(kind,no,title,undefined,snap?{snapshot:snap}:undefined);if(r&&!r.__error&&r.id){logRemember(r);SYNCROW[kind]={id:r.id,no};if(snap)SYNCSENT[kind]=syncKey(pid,snap)}return r});
   if(btn)btn.disabled=false;
+  if(row&&row.__error&&lkOn()&&/^(LOCKED|UNLOCKED_BY|STALE)$/.test(row.__error.code||'')){const rr=LOG.find(r=>r.kind===kind&&(r.projectId||'')===pid&&String(r.no||'').trim()===no);
+    if(rr&&row.__error.code!=='LOCKED')lkRec(kind,rr.id,row.__error.code,(row.__error.data||{}).unlockedName);
+    if(msg){msg.textContent=row.__error.code==='LOCKED'?lkLockedText(row.__error.data||{}):lkBarText();msg.style.color='#B3261E'}return}
   if(row&&row.__error){if(msg){msg.textContent='บันทึกไม่สำเร็จ: '+((row.__error.message)||row.__error.code||'เกิดข้อผิดพลาด')+(row.__error.code==='invalid_argument'?' (คุณอาจไม่มีสิทธิ์แก้ไขสถานะส่วนกลางของเอกสารนี้)':'');msg.style.color='#B3261E'}return}
   if(row&&row.id)saveDocPhotos(row.id,PH);
+  if(row&&row.id&&lkOn())await lkRelease(row.id);/* บันทึก ends this edit session */
   if(msg){msg.textContent='บันทึกสถานะเอกสารแล้ว ✓ เลขที่ '+no+' — ดูหรือแก้ไขสถานะได้ที่ปุ่ม "สถานะเอกสาร" ด้านบน';msg.style.color='#0B6B2E'}
   BASEDOC[kind]=no;checkDupe();
   if(showLog)renderLog()
@@ -1388,17 +1770,20 @@ async function renderLog(){
 <select id="lg_status" aria-label="สถานะ">${STATUSES.map(s=>`<option>${esc(s)}</option>`).join('')}</select>
 <input id="lg_note" placeholder="หมายเหตุ" aria-label="หมายเหตุ">
 <button class="btn pri" id="lg_add">+ เพิ่ม</button></div><p class="hint" id="logaddmsg"></p>`;
+  const lk=lkOn();
   const rows=VISIBLE.map(r=>{
-    const canEdit=!readOnly&&canEditRow(r);
-    const lockNote=(!canEdit&&!readOnly)?' title="แก้ไขได้เฉพาะคนที่บันทึกรายการนี้ หรือผู้ดูแล"':'';
+    /* edit lock: another tab holds it -> 🔒 row, the owner's status / note / × wait for it (the server refuses them) */
+    const other=lk&&lkOther(r),own=!readOnly&&canEditRow(r),canEdit=own&&!other,canOpen=!!r.snapshot&&(own||(lk&&!readOnly));
+    const lockNote=other?' title="'+esc(lkLockedText(r))+'"':(!canEdit&&!readOnly)?' title="แก้ไขได้เฉพาะคนที่บันทึกรายการนี้ หรือผู้ดูแล"':'';
+    const lockCell=other?`<span class="lkrow">${esc(lkLockedText(r))}</span>${isAdmin()?` <button class="btn" data-lkclear="${r.id}">ปลดล็อก</button>`:''} `:'';
     return `<tr><td>${esc(r.no||'')}</td><td>${esc(r.title||'')}</td><td>${esc(r.date?fd(r.date):'')}</td>
 <td><select class="${stCls(r.status)}" ${canEdit?'':'disabled'}${lockNote} data-logid="${r.id}" data-f="status">${STATUSES.map(s=>`<option${r.status===s?' selected':''}>${esc(s)}</option>`).join('')}</select></td>
 <td><input ${canEdit?'':'disabled'}${lockNote} data-logid="${r.id}" data-f="note" value="${esc(r.note||'')}"></td>
 <td>${fmtDT(r.updatedAt||r.createdAt)}</td>
 <td>${BACKEND==='gdb'?esc(r.lastEditedName||r.enteredName||names[r.editedBy]||'-'):esc(r.enteredName||'')||(DBMODE==='cloud'?esc(r.editedBy?(names[r.editedBy]||'ไม่ทราบชื่อ'):'-'):'เครื่องนี้')}</td>
-<td>${(r.snapshot&&canEdit)?`<button class="btn" data-logopen="${r.id}">เปิดฟอร์ม</button>`:''} ${canEdit?`<button class="x" data-logdel="${r.id}" aria-label="ลบรายการนี้">×</button>`:(!readOnly?'<span class="hint" title="แก้ไขได้เฉพาะคนที่บันทึกรายการนี้ หรือผู้ดูแล">🔒</span>':'')}</td></tr>`;
+<td>${lockCell}${canOpen?`<button class="btn" data-logopen="${r.id}">เปิดฟอร์ม</button>`:''} ${canEdit?`<button class="x" data-logdel="${r.id}" aria-label="ลบรายการนี้">×</button>`:(!readOnly&&!other?'<span class="hint" title="แก้ไขได้เฉพาะคนที่บันทึกรายการนี้ หรือผู้ดูแล">🔒</span>':'')}</td></tr>`;
   }).join('');
-  box2.innerHTML=projNote+sum+searchNote+loadingNote+add+`<table><tr><th>เลขที่/ชื่อ</th><th>Subject</th><th>วันที่</th><th>สถานะ</th><th>หมายเหตุ</th><th>แก้ไขล่าสุด</th><th>โดย</th><th></th></tr>${rows||(q?'<tr><td colspan="8" class="c">ไม่พบเอกสารที่ตรงกับคำค้นหา</td></tr>':'<tr><td colspan="8" class="c">—</td></tr>')}</table>`+modeNote+'<p class="hint">ปุ่ม "เปิดฟอร์ม" จะดึงข้อมูลฟอร์ม + รูปที่แนบตอนกดบันทึกสถานะครั้งล่าสุดกลับมาแก้ไขต่อได้ (รูปจะกลับมาถูกต้องเฉพาะตอนเปิดจากเบราว์เซอร์/เครื่องเดียวกับตอนที่กดบันทึก ถ้าเปิดจากเครื่องอื่นจะไม่มีรูปให้ ต้องแนบใหม่) — รายการที่เพิ่มเองจากหน้านี้โดยตรงจะไม่มีปุ่มนี้เพราะไม่มีข้อมูลฟอร์มผูกไว้</p>'
+  box2.innerHTML=projNote+sum+searchNote+loadingNote+add+`<table><tr><th>เลขที่/ชื่อ</th><th>Subject</th><th>วันที่</th><th>สถานะ</th><th>หมายเหตุ</th><th>แก้ไขล่าสุด</th><th>โดย</th><th></th></tr>${rows||(q?'<tr><td colspan="8" class="c">ไม่พบเอกสารที่ตรงกับคำค้นหา</td></tr>':'<tr><td colspan="8" class="c">—</td></tr>')}</table>`+modeNote+(BACKEND==='gdb'&&GME&&!lk&&!LEGACY_READONLY?'<p class="hint" id="lkhint">อัปเดต Apps Script เพื่อเปิดเอกสารของเพื่อน</p>':'')+'<p class="hint">ปุ่ม "เปิดฟอร์ม" จะดึงข้อมูลฟอร์มและรูป (เก็บใน Drive ของทีม) ฉบับล่าสุดมาแก้ต่อ — รายการที่เพิ่มเองจากหน้านี้โดยตรงจะไม่มีปุ่มนี้เพราะไม่มีข้อมูลฟอร์มผูกไว้</p>'
 }
 document.addEventListener('click',e=>{
 if(e.target&&e.target.id==='savestatus'){saveCurrentDocStatus();return}
@@ -1419,39 +1804,31 @@ if(e.target&&e.target.id==='lg_add'){
 }
 const open=e.target.closest&&e.target.closest('[data-logopen]');
 if(open){const id=open.dataset.logopen,row=LOG.find(r=>r.id===id);
-  if(row&&!canEditRow(row)){alert('แก้ไขได้เฉพาะคนที่บันทึกรายการนี้ หรือผู้ดูแล');return}
-  if(row&&row.snapshot){
-    const kind=row.kind;let snap;try{snap=JSON.parse(JSON.stringify(row.snapshot))}catch(e){snap=null}
-    if(snap){
-      syncNow();/* flush the form being replaced before its content is overwritten */
-      if(kind==='rfi'){S.rfi=Object.assign(D(),snap)}
-      else{S.t=S.t||{};S.t[kind]=Object.assign(newD(kind),snap)}
-      MODE=kind;S.mode=MODE;BASEDOC[kind]=String((kind==='rfi'?snap.rfpno:snap.docno)||'').trim();
-      SYNCROW[kind]={id:row.id,no:String(row.no||'').trim()};SYNCSENT[kind]=syncKey(row.projectId||'',kind==='rfi'?S.rfi:S.t[kind]);save();
-      const ftsel=$('#ftype');if(ftsel)ftsel.value=kind;
-      const cachedPhotos=loadDocPhotos(row.id);
-      PH=cachedPhotos||[];PHALL[kind]=PH;PHPICK=null;savePH();
-      showLog=false;document.body.classList.remove('logm','covm');syncTabs();
-      draw();
-    }
-  }
+  if(row&&!canEditRow(row)&&!lkOn()){alert('แก้ไขได้เฉพาะคนที่บันทึกรายการนี้ หรือผู้ดูแล');return}
+  if(row&&row.snapshot)logOpen(row);
   return;
 }
 const del=e.target.closest&&e.target.closest('[data-logdel]');
 if(del&&LEGACY_READONLY)return;
 if(del){const id=del.dataset.logdel,row=LOG.find(r=>r.id===id);
   if(row&&!canEditRow(row)){alert('ลบได้เฉพาะคนที่บันทึกรายการนี้ หรือผู้ดูแล');return}
-  clearDocPhotos(id);
-  if(DBMODE==='cloud'&&DB){DB.collection('doclog').doc(id).delete().catch(()=>{renderLog()});}
-  else{LOG=LOG.filter(r=>r.id!==id);saveLog();renderLog()}
-}});
+  if(DBMODE==='cloud'&&DB){const ref=DB.collection('doclog').doc(id);
+    (lkOn()?ref.delete({token:lkTok()}):ref.delete()).then(()=>{clearDocPhotos(id);if(lkHeld(id))delete LKS[id]},e=>{if(e&&e.code==='LOCKED')leaveNotice(lkLockedText(e.data||{}));renderLog()});}
+  else{clearDocPhotos(id);LOG=LOG.filter(r=>r.id!==id);saveLog();renderLog()}
+}
+const lkc=e.target.closest&&e.target.closest('[data-lkclear]');
+if(lkc){const id=lkc.dataset.lkclear,row=LOG.find(r=>r.id===id);if(!row||!lkOn())return;
+  if(!confirm('ปลดล็อกเอกสาร '+String(row.no||'')+'? งานที่ '+(row.lockedName||row.lockedBy||'')+' ยังไม่ได้บันทึกจะไม่ถูกบันทึก'))return;
+  GDB.lock.clear(id).then(()=>{},e=>{leaveNotice('ปลดล็อกไม่สำเร็จ'+(e&&e.code==='OFFLINE'?' — เชื่อมต่อระบบไม่ได้':''))})}
+});
 document.addEventListener('change',e=>{
 const t=e.target,id=t.dataset.logid;if(!id)return;if(LEGACY_READONLY){renderLog();return}
 const row=LOG.find(r=>r.id===id);if(!row)return;
 if(!canEditRow(row)){renderLog();return}
 const field=t.dataset.f,val=t.value,now=new Date().toISOString();
 /* lastEditedName, not enteredName: enteredName is the row's owner (canEditRow) and an approval must not move it */
-if(DBMODE==='cloud'&&DB){DB.collection('doclog').doc(id).update(Object.assign({[field]:val,updatedAt:now,editedBy:MYID,lastEditedName:myDisplayName()},row.enteredName?{}:{enteredName:myDisplayName()})).catch(()=>{renderLog()});}
+if(DBMODE==='cloud'&&DB){const ref=DB.collection('doclog').doc(id),patch=Object.assign({[field]:val,updatedAt:now,editedBy:MYID,lastEditedName:myDisplayName()},row.enteredName?{}:{enteredName:myDisplayName()});
+  (lkOn()?ref.update(patch,{token:lkTok()}):ref.update(patch)).catch(e=>{if(e&&e.code==='LOCKED')leaveNotice(lkLockedText(e.data||{}));renderLog()});}
 else{row[field]=val;row.updatedAt=now;row.lastEditedName=myDisplayName();if(!row.enteredName)row.enteredName=myDisplayName();saveLog()}
 if(field==='status')renderLog()});
 $('#logbtn').addEventListener('click',()=>setView(curView()==='log'?'form':'log'));
@@ -1591,9 +1968,9 @@ function drTasks(){const c=drCfg();return c&&Array.isArray(c.tasks)&&c.tasks.len
 function drReports(){return DRS.mine().slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
 function drNew(base){const c=drCfg();return{date:today(),system:(base&&base.system)||(c&&c.system)||'',mpM:'',mpF:'',tFrom:'',tTo:'',prog:Object.assign({},(base&&base.prog)||{}),plan:'',note:''}}
 function drLoad(){if(DRD&&DRD.__pid===((CURPROJ&&CURPROJ.id)||''))return DRD;
-  let d=null;try{d=JSON.parse(localStorage.getItem(drKey())||'null')}catch(e){}
+  let d=null;try{d=JSON.parse(lsGet(drKey())||'null')}catch(e){}
   if(!d){d=drNew(drReports()[0])}d.prog=d.prog||{};d.__pid=(CURPROJ&&CURPROJ.id)||'';DRD=d;return d}
-function drSave(){try{localStorage.setItem(drKey(),JSON.stringify(DRD))}catch(e){}}
+function drSave(){lsSet(drKey(),JSON.stringify(DRD))}
 const pctOf=v=>{v=String(v||'').trim();if(!v||v==='-')return null;let m=v.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);if(m)return +m[2]?(+m[1]/+m[2])*100:null;m=v.match(/^(\d+(?:\.\d+)?)\s*%?$/);return m?+m[1]:null};
 const pk=(a,t)=>a+'|'+t;
 function drPrev(){const d=DRD.date;return drReports().find(r=>String(r.date)<String(d))||null}
@@ -2034,7 +2411,7 @@ let PHDRAG=null;
 document.addEventListener('dragstart',e=>{const c=e.target.closest&&e.target.closest('#photos .pcell[data-phi]');if(!c)return;PHDRAG=+c.dataset.phi;c.classList.add('dragsrc');try{e.dataTransfer.setData('text/plain',String(PHDRAG));e.dataTransfer.effectAllowed='move'}catch(_){}});
 document.addEventListener('dragover',e=>{if(PHDRAG==null)return;const c=e.target.closest&&e.target.closest('#photos .pcell[data-phi]');document.querySelectorAll('#photos .dropon').forEach(x=>x!==c&&x.classList.remove('dropon'));if(!c)return;e.preventDefault();c.classList.add('dropon')});
 document.addEventListener('drop',e=>{if(PHDRAG==null)return;const c=e.target.closest&&e.target.closest('#photos .pcell[data-phi]');if(!c)return;e.preventDefault();const a=PHDRAG,b=+c.dataset.phi;PHDRAG=null;
-  if(a!==b&&PH[a]&&PH[b]){[PH[a],PH[b]]=[PH[b],PH[a]];PHPICK=null;savePH();draw()}else renderPhotos()});
+  if(a!==b&&PH[a]&&PH[b]){[PH[a],PH[b]]=[PH[b],PH[a]];PHPICK=null;savePH();scheduleSync();draw()}else renderPhotos()});
 document.addEventListener('dragend',()=>{if(PHDRAG==null)return;PHDRAG=null;document.querySelectorAll('#photos .dropon,#photos .dragsrc').forEach(x=>x.classList.remove('dropon','dragsrc'))});
 
 renderLog();

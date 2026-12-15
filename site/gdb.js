@@ -7,6 +7,7 @@
  *   GDB.init({execUrl, clientId, pollMs?}) -> Promise<void>
  *   GDB.signIn()        -> Promise<{email,name,admin}>   (rejects: code 'denied' | 'NO_PROMPT' | ...)
  *   GDB.renderButton(el)   Google's button, for when the one-tap prompt can't show
+ *   GDB.hasKept(clientId) -> bool   a still-valid sign-in is kept in this browser (signIn() will not prompt); usable before init
  *   GDB.onAuth(cb)         cb('ok' | 'denied' | 'expired')
  *   GDB.onStatus(cb)       cb('ok' | 'offline' | 'auth') on every change
  *   GDB.status()        -> 'ok' | 'offline' | 'auth'
@@ -20,11 +21,23 @@
  *        an upload retried after OFFLINE reuses its reqId, so the server keeps one file)
  *   GDB.db()            -> {collection(name), doc('col/id'), counterNext(key)}
  *        collection(n).add(obj) -> {id}; .doc(id).get() -> {exists,id,data()};
- *        .doc(id).set/update/delete; .onSnapshot(cb, err) -> unsubscribe
+ *        .doc(id).set(obj) / .update(patch, opts?) / .delete(opts?); .onSnapshot(cb, err) -> unsubscribe
+ *        opts {token?, rev?} (doclog edit lock / stale-write guard, see Code.gs) go to the server as-is.
+ *        update resolves to {id, rev} (the new rev) for doclog on a lockApi server, else undefined.
  *        snapshots are {docs:[{id, data()}]} like Claude's.
+ *   GDB.lock            doclog edit lock (server with whoami.lockApi only):
+ *        .supported() -> bool    the server has lockApi (false until sign-in, and against an old Code.gs)
+ *        .token()     -> string  this tab's lock token (made on first use; kept across a reload in sessionStorage,
+ *                                new after sign-out / account change and in a duplicated tab)
+ *        .newToken()  -> string  replace it: start a new edit session (a token an admin cleared is refused
+ *                                by lockTake with UNLOCKED_BY for good)
+ *        .take(id, token?) -> {lockedUntil, rev}; .beat(id, token?) -> {lockedUntil};
+ *        .release(id, token?) -> true; .clear(id) -> true [admin]     (token defaults to .token())
+ *        No retries beyond rpc's own, no reqId: lock ops are idempotent for the same token.
  *
- * Errors reject with Error{code}: OFFLINE (network/timeout/backend busy), AUTH,
- * FORBIDDEN, NOTFOUND, BAD. Never alerts; the app reads status()/onStatus.
+ * Errors reject with Error{code, data?}: OFFLINE (network/timeout/backend busy), AUTH,
+ * FORBIDDEN, NOTFOUND, BAD, and from doclog writes LOCKED (data {lockedBy, lockedName, lockedUntil}),
+ * UNLOCKED_BY (data {unlockedName}), STALE (data {rev}). Never alerts; the app reads status()/onStatus.
  * Polling: one `versions` op per round, every pollMs (20 s), when the tab becomes
  * visible, and right after our own writes; `list` only for collections whose
  * version moved. No rounds while document.hidden. A `list` that was in flight
@@ -65,15 +78,18 @@
   var failedWrites = {};                  // JSON([op,args]) -> {reqId, at}: writes that ended OFFLINE
   var IDEM_MS = 9 * 60 * 1000;            // reuse a failed write's reqId this long (server keeps 10 min)
   var pollTimer = null, polling = null, pollAgain = false;
+  var lockApi = false;                    // whoami.lockApi: the server has the doclog edit lock
+  var lockToken = null;                   // this tab's lock token (made on first use; kept in sessionStorage, see myLockToken)
+  var LOCK_SS = 'gdb-locktok', tabId = newReqId('b'), born = Date.now(), bc = null;
 
   /* ---------------- small helpers ---------------- */
-  function err(code, msg) { var e = new Error(msg || code); e.code = code; return e; }
+  function err(code, msg, data) { var e = new Error(msg || code); e.code = code; if (data !== undefined) e.data = data; return e; }
   function clone(o) { return o === undefined ? undefined : JSON.parse(JSON.stringify(o)); }
   function emit(list, v) { list.slice().forEach(function (cb) { try { cb(v); } catch (e) { setTimeout(function () { throw e; }); } }); }
   function setStatus(s) { if (s !== state) { state = s; emit(statusCbs, s); } }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  function newReqId() {
-    var a = new Uint8Array(12), out = 'w';
+  function newReqId(prefix) {
+    var a = new Uint8Array(12), out = prefix || 'w';
     if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(a);
     else for (var i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
     for (var j = 0; j < a.length; j++) out += ('0' + a[j].toString(16)).slice(-2);
@@ -82,6 +98,8 @@
   /** Forget everything that belongs to the signed-in user (data, names, subscriptions). */
   function dropUserData() {
     epoch++;
+    lockToken = null;                     // the next account on this tab gets its own lock token
+    try { sessionStorage.removeItem(LOCK_SS); } catch (e) {}
     subs = {};
     cache = {};
     names = {};
@@ -231,10 +249,11 @@
   /** whoami with the current token; on success fire onAuth('ok') and start polling. */
   function afterSignIn() {
     return rpc('whoami', [], { noRefresh: true }).then(function (who) {
-      if (dataOwner && dataOwner !== who.email) { epoch++; cache = {}; names = {}; writeGen = {}; failedWrites = {}; }
+      if (dataOwner && dataOwner !== who.email) { epoch++; cache = {}; names = {}; writeGen = {}; failedWrites = {}; lockToken = null; }
       dataOwner = who.email;
       me = { email: who.email, name: who.name, admin: !!who.admin };
       legacy = legacyOf(who);
+      lockApi = !!who.lockApi;
       if (me.name) names[me.email] = me.name;
       setStatus('ok');
       emit(authCbs, 'ok');
@@ -302,7 +321,7 @@
           throw err('AUTH', msg);
         }
         if (code === 'FORBIDDEN' && /allowlist/.test(msg) && op !== 'whoami') { denied(); }
-        throw err(code, msg);
+        throw err(code, msg, r && r.data);
       }, function (e) {
         if (e.code === 'OFFLINE') setStatus('offline');
         throw e;
@@ -448,8 +467,12 @@
         });
       },
       set: function (obj) { return write('set', [t, id, obj], t).then(function () {}); },
-      update: function (patch) { return write('update', [t, id, patch], t).then(function () {}); },
-      delete: function () { return write('del', [t, id], t).then(function () {}); }
+      update: function (patch, opts) {
+        return write('update', opts ? [t, id, patch, opts] : [t, id, patch], t).then(function (d) {
+          return d && typeof d === 'object' ? { id: d.id, rev: d.rev } : undefined;   // doclog: {id, rev}
+        });
+      },
+      delete: function (opts) { return write('del', opts ? [t, id, opts] : [t, id], t).then(function () {}); }
     };
   }
 
@@ -475,6 +498,44 @@
       return docRef(String(path).slice(0, i), String(path).slice(i + 1));
     },
     counterNext: function (key) { return write('counterNext', [key], 'counters'); }
+  };
+
+  function lockOp(op, args) {
+    return rpc(op, args).then(function (d) {
+      if (op !== 'lockBeat') pollSoon();          // others' lock state shows in the doclog list
+      return d;
+    });
+  }
+  /* The lock token is kept in sessionStorage ({e: email, t: token}): a reload (or a discarded tab coming back) keeps holding
+     its lock; a new tab gets its own. A DUPLICATED tab inherits sessionStorage, so every tab announces its token on the
+     BroadcastChannel 'tepuia-lock' and, when another live tab has the same one, the newer tab takes a new token. */
+  function ssGet() { try { var v = JSON.parse(sessionStorage.getItem(LOCK_SS) || 'null'); return v && v.t ? v : null; } catch (e) { return null; } }
+  function ssSet(t) { try { sessionStorage.setItem(LOCK_SS, JSON.stringify({ e: me ? me.email : '', t: t })); } catch (e) {} }
+  function curTok() { return lockToken || (ssGet() || {}).t || null; }
+  function lockHello() { var t = curTok(); if (bc && t) { try { bc.postMessage({ k: 'hello', t: t, tab: tabId, born: born }); } catch (e) {} } }
+  try {
+    bc = new BroadcastChannel('tepuia-lock');
+    bc.onmessage = function (ev) {
+      var m = ev.data || {}, t = curTok();
+      if (!t || m.t !== t || m.tab === tabId) return;
+      if (born > m.born || (born === m.born && tabId > m.tab)) { lockToken = newReqId('t'); ssSet(lockToken); lockHello(); }
+      else if (m.k === 'hello') { try { bc.postMessage({ k: 'mine', t: t, tab: tabId, born: born }); } catch (e) {} }
+    };
+  } catch (e) { bc = null; }
+  lockHello();
+  function myLockToken() {
+    if (!lockToken) { var v = ssGet(); lockToken = (v && v.e && me && v.e === me.email && v.t) || newReqId('t'); ssSet(lockToken); lockHello(); }
+    return lockToken;
+  }
+
+  var lockApiObj = {
+    supported: function () { return !!(me && lockApi); },
+    token: myLockToken,
+    newToken: function () { lockToken = newReqId('t'); ssSet(lockToken); lockHello(); return lockToken; },
+    take: function (id, tok) { return lockOp('lockTake', [id, tok || myLockToken()]); },
+    beat: function (id, tok) { return lockOp('lockBeat', [id, tok || myLockToken()]); },
+    release: function (id, tok) { return lockOp('lockRelease', [id, tok || myLockToken()]); },
+    clear: function (id) { return lockOp('lockClear', [id]); }
   };
 
   var userApi = {
@@ -547,6 +608,12 @@
       try { window.google.accounts.id.disableAutoSelect(); } catch (e) {}
       setStatus('auth');
     },
+    hasKept: function (clientId) {
+      try {
+        var v = JSON.parse(localStorage.getItem('gdb-auth:' + clientId) || 'null');
+        return !!(v && v.t && Number(v.exp) - Date.now() > KEEP_MIN_MS);
+      } catch (e) { return false; }
+    },
     onAuth: function (cb) { if (typeof cb === 'function') authCbs.push(cb); },
     onStatus: function (cb) { if (typeof cb === 'function') statusCbs.push(cb); },
     status: function () { return state; },
@@ -561,12 +628,14 @@
       return rpc('whoami', []).then(function (who) {
         me = { email: who.email, name: who.name, admin: !!who.admin };
         legacy = legacyOf(who);
+        lockApi = !!who.lockApi;
         return clone(me);
       });
     },
     legacyNames: function () { return me ? clone(legacy) : { usersName: '', oldNames: [] }; },
     call: function (op, args, o) { return rpc(String(op), args || [], { timeoutMs: o && o.timeoutMs }); },
     files: filesApi,
+    lock: lockApiObj,
     user: function () { return userApi; },
     db: function () { return dbApi; }
   };
