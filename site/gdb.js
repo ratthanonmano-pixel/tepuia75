@@ -34,6 +34,15 @@
  *        .take(id, token?) -> {lockedUntil, rev}; .beat(id, token?) -> {lockedUntil};
  *        .release(id, token?) -> true; .clear(id) -> true [admin]     (token defaults to .token())
  *        No retries beyond rpc's own, no reqId: lock ops are idempotent for the same token.
+ *   GDB.defects         defect / punch list (x_defects; server state machine, see Code.gs; read it with
+ *                       db().collection('defects') like the other stores — plain writes there are FORBIDDEN):
+ *        .supported() -> bool    the server has whoami.defectApi (false until sign-in, and against an old Code.gs)
+ *        .add(row) -> the stored row {id, no:'D-001', rev:1, status:'open', log, ...}   row.id client-made; an
+ *                     identical re-send after OFFLINE reuses the reqId (like add); the server also returns the
+ *                     stored row for an id it already has, so a retry never takes a second number
+ *        .edit(id, patch, rev) -> {rev};  .act(id, act, data?, rev) -> {rev, status}   (an identical re-send after
+ *                     OFFLINE reuses the reqId too: a committed write whose reply was lost replays, never a false STALE)
+ *                     act fixed|reject|close|reopen|delete|move; rejects STALE (data {rev}), FORBIDDEN, BAD, NOTFOUND
  *
  * Errors reject with Error{code, data?}: OFFLINE (network/timeout/backend busy), AUTH,
  * FORBIDDEN, NOTFOUND, BAD, and from doclog writes LOCKED (data {lockedBy, lockedName, lockedUntil}),
@@ -43,7 +52,7 @@
  * version moved. No rounds while document.hidden. A `list` that was in flight
  * when one of our writes to that collection resolved is discarded (re-listed).
  * Writes carry a reqId: a call's own retries reuse it, and so does an identical
- * add/counterNext re-sent within 9 min after an OFFLINE failure; the server
+ * add/counterNext/defectAdd/defectEdit/defectAct re-sent within 9 min after an OFFLINE failure; the server
  * replays instead of re-writing. set/update/del get a fresh reqId per call.
  * signOut() and 'denied' drop cached data, names AND onSnapshot subscriptions:
  * subscribe again after the next sign-in.
@@ -79,6 +88,7 @@
   var IDEM_MS = 9 * 60 * 1000;            // reuse a failed write's reqId this long (server keeps 10 min)
   var pollTimer = null, polling = null, pollAgain = false;
   var lockApi = false;                    // whoami.lockApi: the server has the doclog edit lock
+  var defectApi = false;                  // whoami.defectApi: the server has x_defects + the defect ops
   var lockToken = null;                   // this tab's lock token (made on first use; kept in sessionStorage, see myLockToken)
   var LOCK_SS = 'gdb-locktok', tabId = newReqId('b'), born = Date.now(), bc = null;
 
@@ -254,6 +264,7 @@
       me = { email: who.email, name: who.name, admin: !!who.admin };
       legacy = legacyOf(who);
       lockApi = !!who.lockApi;
+      defectApi = !!who.defectApi;
       if (me.name) names[me.email] = me.name;
       setStatus('ok');
       emit(authCbs, 'ok');
@@ -332,15 +343,17 @@
 
   /**
    * A write. Carries a reqId so a retry never writes twice: the same id is used for
-   * this call's own retries. For add/counterNext only (not idempotent by nature), an
+   * this call's own retries. For add/counterNext/defectAdd/defectEdit/defectAct only (not idempotent by nature; the
+   * defect edit/act args include the base rev, so a replay can never stand in for a later value), an
    * identical re-send after this write ended OFFLINE (it may still have committed)
    * within IDEM_MS reuses it too. set/update/del always get a fresh reqId per call:
    * they are idempotent, and replaying an old result would hide a newer value
    * (set X=1 timed out, set X=2, set X=1 must leave 1).
    */
+  var DEFECT_OPS = ['defectAdd', 'defectEdit', 'defectAct'];   // retried like add: edit/act carry rev, so a replay can't hide a newer value
   function write(op, args, tab, timeoutMs) {
     var key = null;
-    if (op === 'add' || op === 'counterNext') { try { key = JSON.stringify([op, args]); } catch (e) { key = null; } }
+    if (op === 'add' || op === 'counterNext' || DEFECT_OPS.indexOf(op) >= 0) { try { key = JSON.stringify([op, args]); } catch (e) { key = null; } }
     else if (op === 'fileUpload') key = uploadKey(args);
     var now = Date.now(), prev = key && failedWrites[key];
     Object.keys(failedWrites).forEach(function (k) { if (now - failedWrites[k].at > IDEM_MS) delete failedWrites[k]; });
@@ -538,6 +551,14 @@
     clear: function (id) { return lockOp('lockClear', [id]); }
   };
 
+  var DEFECTS = 'x_defects';
+  var defectsApi = {
+    supported: function () { return !!(me && defectApi); },
+    add: function (row) { return write('defectAdd', [row], DEFECTS); },
+    edit: function (id, patch, rev) { return write('defectEdit', [id, patch, rev], DEFECTS); },
+    act: function (id, act, data, rev) { return write('defectAct', [id, act, data || {}, rev], DEFECTS); }
+  };
+
   var userApi = {
     id: function () { return Promise.resolve(me ? me.email : null); },
     can: function (cap) {
@@ -629,6 +650,7 @@
         me = { email: who.email, name: who.name, admin: !!who.admin };
         legacy = legacyOf(who);
         lockApi = !!who.lockApi;
+        defectApi = !!who.defectApi;
         return clone(me);
       });
     },
@@ -636,6 +658,7 @@
     call: function (op, args, o) { return rpc(String(op), args || [], { timeoutMs: o && o.timeoutMs }); },
     files: filesApi,
     lock: lockApiObj,
+    defects: defectsApi,
     user: function () { return userApi; },
     db: function () { return dbApi; }
   };

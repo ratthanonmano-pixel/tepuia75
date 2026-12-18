@@ -30,6 +30,7 @@
   var S = {
     me: null, projects: [], projLoaded: false, pid: '', sys: '', tab: 'today',
     rows: { x_daily: [], x_issues: [], x_drcfg: [] }, loaded: { x_daily: false, x_issues: false, x_drcfg: false },
+    defects: [], defLoaded: false,                       // x_defects (read only; only on a server with whoami.defectApi)
     form: null, base: null, dirty: false, editSeq: 0, ourRevs: {}, conflict: null,
     saving: null, saveAgain: null, timer: null, activeCell: null,
     pwDraft: null, pwNote: null,                         // น้ำหนักระบบ: unsaved inputs {pid, w, bad}; its message {pid, t, ok}
@@ -78,6 +79,15 @@
     return list.filter(function (r) { return r.id === preferId; })[0] || list[0] || null;
   }
   function prevReport() { var d = S.form && S.form.date; return reports(S.sys).filter(function (r) { return String(r.date) < String(d); })[0] || null; }
+  /** the server has the defect ops (whoami.defectApi): the defect block / LINE lines / plan + rename guards exist only then */
+  function defectsOn() { return !!(window.GDB && GDB.defects && GDB.defects.supported()); }
+  function projDefects(pid) { return S.defects.filter(function (d) { return d.projectId === pid && !d.deleted; }); }
+  /** defects of this project + system closed on `date` (the last close, currently closed — DFC.closedOn), by number */
+  function closedDefects(date) {
+    if (!defectsOn() || !S.defLoaded || !date) return [];
+    return projDefects(S.pid).filter(function (d) { return sysName(d.system) === S.sys && DFC.closedOn(d, date); })
+      .sort(function (a, b) { return String(a.no || '').localeCompare(String(b.no || '')); });
+  }
   function sysIssues() { return ofSys('x_issues', S.sys); }
   function repKey(date) { return S.pid + '|' + S.sys + '|' + date; }
   /** Stable id for a new row; never one already taken (e.g. by a row whose system was renamed). */
@@ -290,6 +300,12 @@
       }
       refresh(picked);
     }, function () {});
+    if (defectsOn()) {
+      DB.collection('defects').onSnapshot(function (snap) {
+        S.defects = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data() || {}); });
+        S.defLoaded = true; refresh(false);
+      }, function () {});                                // a failure just leaves the defect parts out
+    }
     COLS.forEach(function (c) {
       DB.collection(c).onSnapshot(function (snap) { onRows(c, snap.docs); }, function (e) { msg('โหลดข้อมูลไม่สำเร็จ: ' + ((e && e.message) || '')); });
     });
@@ -397,6 +413,7 @@
       '</div><aside class="dr-side"><section class="card"><div class="frow frow-lab">' +
       I('mpM', 'ช่างชาย ช (คน)', 'number', ' inputmode="numeric" min="0"') + I('mpF', 'ช่างหญิง ญ (คน)', 'number', ' inputmode="numeric" min="0"') +
       I('tFrom', 'เวลาเริ่ม', 'time') + I('tTo', 'เวลาเลิก', 'time') + '</div></section>' +
+      closedDefectsHtml(F.date) +
       '<h3>ปัญหาค้าง (' + iss.length + ') <button type="button" class="btn" id="iss_open" aria-expanded="' + S.issOpen + '">+ เพิ่ม</button></h3>' + issH +
       '<h3>แผนพรุ่งนี้ / หมายเหตุ</h3><div class="two"><label class="f"><span>แผนพรุ่งนี้ (บรรทัดละ 1 ข้อ)</span><textarea data-f="plan" rows="4">' + esc(F.plan) + '</textarea></label>' +
       '<label class="f"><span>หมายเหตุ</span><textarea data-f="note" rows="4">' + esc(F.note) + '</textarea></label></div>' +
@@ -406,6 +423,14 @@
       '<div class="actions" id="dr_actions"><button type="button" class="btn" id="dr_new">เริ่มวันใหม่</button><span id="dr_msg" role="status"></span>' +
       '<button type="button" class="btn" id="dr_copy">คัดลอกข้อความ</button><button type="button" class="btn" id="dr_save">บันทึกรายงาน</button>' +
       '<span id="dr_share_slot"><button type="button" class="btn line" id="dr_line">ส่ง LINE</button></span></div>';
+  }
+  /** read-only block: the defects closed on the report's date in this system (nothing when none, or on an old server) */
+  function closedDefectsHtml(date) {
+    var l = closedDefects(date);
+    if (!l.length) return '';
+    return '<h3>defect ที่ปิดวันนี้ (' + l.length + ')</h3><ul class="dfclosed" id="dr_defclosed">' + l.map(function (d) {
+      return '<li data-no="' + esc(d.no) + '"><b>' + esc(d.no || 'D-?') + '</b> ' + esc(d.title) + (d.area ? ' <span class="hint">(' + esc(d.area) + ')</span>' : '') + '</li>';
+    }).join('') + '</ul>';
   }
   function cfgLines(s) { return String(s || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
   function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
@@ -524,7 +549,9 @@
   function currentReport() { return Object.assign({ system: S.sys }, S.form); }
   function lineText() {
     var p = project();
-    return DRC.lineText(masked(currentReport()), masked(prevReport()), sysIssues(), cfgOf(S.sys), p ? p.name : '');
+    var t = DRC.lineText(masked(currentReport()), masked(prevReport()), sysIssues(), cfgOf(S.sys), p ? p.name : '');
+    closedDefects(S.form && S.form.date).forEach(function (d) { t += '\n' + 'defect ปิดวันนี้: ' + (d.no || 'D-?') + ' ' + d.title + (d.area ? ' (' + d.area + ')' : ''); });
+    return t;
   }
   function paintText() { var t = $('#drtext'); if (t && S.form) { t.value = lineText(); t.rows = Math.max(4, t.value.split('\n').length + 1); } }
   function paintStall() {
@@ -709,10 +736,12 @@
         var moves = [];
         ['x_daily', 'x_issues'].forEach(function (col) { ofSys(col, old).forEach(function (r) { moves.push([col, r]); }); });
         planRows(old).forEach(function (r) { moves.push(['x_drcfg', r]); });
+        if (defectsOn() && S.defLoaded) projDefects(S.pid).filter(function (d) { return sysName(d.system) === old; }).forEach(function (d) { moves.push(['defects', d]); });   // closed ones too: the server takes {system} alone on a closed defect
         total = moves.length;
         for (var i = 0; i < moves.length; i++) {
           if (total > 1) msg('กำลังย้ายข้อมูลไปยังระบบ “' + name + '” ' + (i + 1) + '/' + total + '…', true);
-          await DB.collection(moves[i][0]).doc(moves[i][1].id).update({ system: name });
+          if (moves[i][0] === 'defects') await renameDefect(moves[i][1], name);
+          else await DB.collection(moves[i][0]).doc(moves[i][1].id).update({ system: name });
           moves[i][1].system = name; done++;
         }
       }
@@ -735,6 +764,19 @@
       } else msg('บันทึกไม่สำเร็จ: ' + why);
     }
     finally { var b = $('#cf_save'); if (b) b.disabled = false; }
+  }
+  /** A defect's system follows the rename: one defectEdit (rev from the row); STALE -> re-read the row, retry once (a colleague's
+   *  edit never changes what we send). */
+  async function renameDefect(d, name) {
+    try { await GDB.defects.edit(d.id, { system: name }, d.rev); }
+    catch (e) {
+      if (!e || e.code !== 'STALE') throw e;
+      var g = await DB.collection('defects').doc(d.id).get();
+      if (!g.exists) return;                             // gone meanwhile
+      var fresh = g.data() || {};
+      if (fresh.deleted || sysName(fresh.system) === name) return;
+      await GDB.defects.edit(d.id, { system: name }, fresh.rev);
+    }
   }
   /** Write a system's settings row: its existing row is updated (never a second one), else the row is created. */
   async function writeCfg(sys, body) {
@@ -976,19 +1018,26 @@
     S.plan.del = null;
     if (!p) { render(); return; }
     if (!ready()) { msg(XWAIT); return; }
+    if (defectsOn()) {                                   // a drawing that still carries defects stays (their pins live on it)
+      if (!S.defLoaded) { msg(XWAIT); render(); return; }
+      var nd = DFC.filter(S.defects, { planId: id }).length;
+      if (nd) { msg('แบบนี้มี defect ' + nd + ' รายการ — ย้ายหรือลบ defect ก่อน'); render(); return; }
+    }
     var note = 'ลบแบบแล้ว ✓';
+    try {                                                // the row first: the server keeps a drawing that has defects (FORBIDDEN
+      await DB.collection('x_drcfg').doc(id).delete();   // {n, msg}), and then its file must stay too
+      S.rows.x_drcfg = S.rows.x_drcfg.filter(function (x) { return x.id !== id; });
+    } catch (e) {
+      msg(e && e.code === 'FORBIDDEN' && e.data && e.data.msg ? e.data.msg : planErr(e, 'ลบ')); render(); return;
+    }
     try {
       if (p.fileId) await GDB.files.del(p.fileId);
     } catch (e) {
-      if (e.code === 'OFFLINE' || e.code === 'AUTH') { msg(planErr(e, 'ลบ')); render(); return; }
-      if (e.code === 'FORBIDDEN') note = 'ลบแบบแล้ว ✓ (ไฟล์ใน Drive ลบได้เฉพาะคนอัปโหลดหรือผู้ดูแล)';
+      if (e.code === 'OFFLINE' || e.code === 'AUTH') note = 'ลบแบบแล้ว ✓ (ไฟล์ใน Drive ยังอยู่)';
+      else if (e.code === 'FORBIDDEN') note = 'ลบแบบแล้ว ✓ (ไฟล์ใน Drive ลบได้เฉพาะคนอัปโหลดหรือผู้ดูแล)';
     }                                                    // NOTFOUND: the file is already gone
-    try {
-      await DB.collection('x_drcfg').doc(id).delete();
-      S.rows.x_drcfg = S.rows.x_drcfg.filter(function (x) { return x.id !== id; });
-      if (p.fileId) DRP.cacheDel(p.fileId);
-      msg(note, true);
-    } catch (e) { msg(planErr(e, 'ลบ')); }
+    if (p.fileId) DRP.cacheDel(p.fileId);
+    msg(note, true);
     render();
   }
   /** Zone edits: one write at a time per plan, always the newest zones. */
@@ -1876,7 +1925,8 @@
       afterSignOut: function () { leaving = true; location.reload(); }
     });
     $('#dashlink').hidden = false;                      // the meeting dashboard (gdb mode only, like this page)
-    ['#dashlink', '#homelink'].forEach(function (sel) {  // the Dashboard and หน้าแรก links: save pending edits first
+    $('#defectlink').hidden = false;                    // the Defect page (gdb mode only)
+    ['#dashlink', '#defectlink', '#homelink'].forEach(function (sel) {  // Dashboard, Defect and หน้าแรก: save pending edits first
       $(sel).addEventListener('click', function (e) {
         if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   // new tab / window: this page stays open
         e.preventDefault(); leaveTo(this.getAttribute('href'));

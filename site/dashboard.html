@@ -59,6 +59,22 @@ svg text{font-family:Sarabun,'Noto Sans Thai',system-ui,sans-serif}
 footer{color:var(--mute);font-size:14px;display:flex;justify-content:space-between;gap:12px;flex:none}
 #loading{color:var(--mute);font-size:20px}
 .loaderr{position:fixed;left:50%;bottom:clamp(30px,4vh,48px);transform:translateX(-50%);z-index:8;margin:0;padding:10px 18px;border-radius:10px;background:#3A1E1C;color:#F5B8B4;border:1px solid #8A3A34;font-size:18px;font-weight:700}
+/* Defect row (only on a server with defectApi) */
+.dfrow{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.2fr) minmax(0,1.65fr);gap:18px;flex:none;height:clamp(170px,20vh,210px)}
+.dfrow .card{padding-top:clamp(8px,1.2vh,14px);padding-bottom:clamp(8px,1.2vh,14px)}
+.dfrow .card h2{margin-bottom:6px}
+.dfn{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;align-content:center;gap:8px;flex:1;min-height:0}
+.dfn a,.dfn .dfa{display:flex;flex-direction:column;justify-content:center;min-height:var(--t);color:var(--ink);text-decoration:none;border-radius:10px;padding:2px 6px}
+.dfn a:hover{background:var(--field)}.dfn a:focus-visible,.dfo a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.dfn b{font-size:clamp(28px,4.2vh,44px);font-weight:800;line-height:1}
+.dfn span{font-size:13px;white-space:nowrap;color:var(--mute);margin-top:4px}
+.dfo{list-style:none;margin:0;padding:0;flex:1;min-height:0;overflow:hidden;font-size:15px;columns:2;column-gap:22px}
+.dfo li{break-inside:avoid}
+.dfo li{border-top:1px solid var(--line)}
+.dfo a{display:flex;gap:10px;align-items:baseline;padding:clamp(2px,.5vh,6px) 0;color:var(--ink);text-decoration:none;min-height:0}
+.dfo .no{font-weight:700;color:var(--acc);white-space:nowrap}.dfo .txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dfo .who{color:var(--mute);font-size:14px;white-space:nowrap;max-width:30%;overflow:hidden;text-overflow:ellipsis}.dfo .age{color:var(--bad);font-weight:700;white-space:nowrap}
+.dfleg{display:flex;gap:16px;font-size:14px;color:var(--mute);flex:none}.dfleg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 /* sign-in gate (same as dr.html) */
 .btn{font:inherit;font-size:15px;min-height:var(--t);min-width:var(--t);border:1px solid var(--line);background:var(--field);color:var(--ink);padding:8px 16px;border-radius:10px;cursor:pointer}
 .btn.pri{background:linear-gradient(180deg,var(--acc2),var(--acc));color:var(--accink);border-color:var(--acc);font-weight:700}
@@ -68,11 +84,20 @@ footer{color:var(--mute);font-size:14px;display:flex;justify-content:space-betwe
 #gdbgate .btn{width:100%}#gdbgbtn{display:flex;justify-content:center;margin-top:8px}
 #gdbgate .err{color:var(--bad);font-size:13px;min-height:16px;margin:8px 0 0}
 .gdbbar{position:fixed;top:0;left:0;right:0;z-index:9997;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 12px;padding:8px 14px;background:#FFF4D6;color:#5B3A00;border-bottom:1px solid #E0A24C;font-size:14px}
+/* a short screen with the Defect row: the page scrolls instead of squeezing the cards */
+@media(max-height:820px){
+  body.hasdf{height:auto;min-height:100vh}
+  body.hasdf .grid{grid-template-rows:none;flex:none}
+  body.hasdf .grid .host{flex:none;height:230px}
+  body.hasdf .issues{flex:none;min-height:220px}
+  body.hasdf .pgrid{overflow:visible}
+}
 /* not a projector: stack the cards and let the page scroll (mobile only has to work, not fit) */
 @media(max-width:900px){
   body{height:auto;min-height:100vh}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .grid{grid-template-columns:1fr;grid-template-rows:none}
+  .dfrow{grid-template-columns:1fr;height:auto}.dfo{columns:1}.dfrow .host{flex:none;height:150px}.dfn{flex:none}
   .host{flex:none;height:260px}
   .pgrid{grid-template-columns:1fr;overflow:visible}
   header select{margin-left:0}
@@ -82,6 +107,7 @@ footer{color:var(--mute);font-size:14px;display:flex;justify-content:space-betwe
 <body>
 <header>
   <a class="home" id="homelink" href="./" title="กลับหน้าแรก (เลือกแอป)">⌂ หน้าแรก</a>
+  <a class="home" id="defectlink" href="defect.html" title="เปิดหน้า Defect">Defect</a>
   <h1>TEPUIA 75 · ภาพรวมโปรเจกต์</h1><span class="proj" id="projname"></span>
   <span class="wnote" id="wnote" hidden>ถ่วงน้ำหนักตามที่ตั้งไว้</span>
   <select id="proj" aria-label="เลือกโปรเจกต์"></select>
@@ -92,6 +118,12 @@ footer{color:var(--mute);font-size:14px;display:flex;justify-content:space-betwe
 <p class="loaderr" id="loaderr" role="alert" hidden>โหลดข้อมูลไม่สำเร็จ — ลองรีเฟรช</p>
 <p class="loaderr" id="netbar" role="status" hidden></p>
 <section class="kpis" id="kpis" hidden></section>
+<section class="dfrow" id="dfrow" hidden>
+  <div class="card"><h2>Defect<span id="df_sub">ตอนนี้</span></h2><div class="dfn" id="df_nums"></div></div>
+  <div class="card"><h2>เปิด / ปิด รายสัปดาห์<span>8 สัปดาห์ล่าสุด</span></h2><div class="host" id="df_weeks"></div>
+    <div class="dfleg"><span><i style="background:#338ced"></i>เปิดใหม่</span><span><i style="background:#2e9d5b"></i>ปิดแล้ว</span></div></div>
+  <div class="card"><h2>ค้างนานสุด<span>top 5 · เปิดอยู่</span></h2><ul class="dfo" id="df_old"></ul></div>
+</section>
 <section class="grid" id="charts" hidden>
   <div class="card"><h2>ความคืบหน้ารวมตามเวลา<span id="line_sub">% รวมทุกระบบ · รายสัปดาห์</span></h2><div class="host" id="line"></div></div>
   <div class="card"><h2>ความคืบหน้าแยกตามระบบ<span id="bars_sub">% ล่าสุด</span></h2><div class="host" id="bars"></div></div>
@@ -106,6 +138,7 @@ footer{color:var(--mute);font-size:14px;display:flex;justify-content:space-betwe
 <script src="gdb.js"></script>
 <script src="usermenu.js"></script>
 <script src="dr-core.js"></script>
+<script src="defect-core.js"></script>
 <script src="dash-core.js"></script>
 <script src="dash.js"></script>
 </body>

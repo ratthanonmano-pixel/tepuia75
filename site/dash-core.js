@@ -1,6 +1,7 @@
 /* DASH — pure helpers of the meeting dashboard (dashboard.html). No DOM. Browser: global DASH (needs DRC). Node: require('./dash-core.js').
  * Every % comes from dr-core.js (DRC.overall of DRC.maskReport, DRC.projOverall): the same numbers as the Daily Report.
  *
+ *   defects(list, pid|[pids], today)  the Defect row: {open, fixed, overdue, closedWeek, total, weeks[8], oldest[5]} (needs DFC)
  *   (settings rows are read with DRC.isCfgRow / DRC.cfgFrom / DRC.projCfgFrom — the same code as dr.js)
  *   bundle(rows, pid)            one project's data: {pid, reports, cfgs:{system: cfg}, configured:{system: true}, systems, projCfg:{sysWeights}, weighted}
  *                                (configured: the systems that have a settings row)
@@ -34,6 +35,7 @@
  */
 (function (root) {
   'use strict';
+  var DFC = root.DFC || (typeof require === 'function' ? require('./defect-core.js') : null);   // defects only
   var DRC = root.DRC || (typeof require === 'function' ? require('./dr-core.js') : null);
   // form.html TYPES (+ rfi), in the form list's order
   var KINDS = [['rfi', 'Request for Inspection'], ['rec', 'Receptacle Test Report'], ['lt', 'Lighting Test Report'], ['lx', 'Illumination (Lux) Test Report'],
@@ -169,6 +171,20 @@
     return { count: list.length, maxAge: ages.length ? Math.max.apply(null, ages) : null, top: list.slice(0, 5) };
   }
 
+  /** Defect row: pid = one id or an array (ทุกโปรเจกต์). {open, fixed, overdue, closedWeek (this Monday-week), total (not deleted),
+   *  weeks: DFC.weekly 8 weeks, oldest: top 5 open [{id, no, title, assignee, age (days), projectId}]} — all numbers from DFC. */
+  function defects(list, pid, today) {
+    var mine = pidTest(pid), L = (list || []).filter(mine), c = DFC.counts(L, today), w = DFC.weekly(L, 8, today);
+    return {
+      open: c.open, fixed: c.fixed, overdue: c.overdue, closedWeek: w.length ? w[w.length - 1].closed : 0, total: c.open + c.fixed + c.closed,
+      weeks: w,
+      oldest: DFC.oldestOpen(L, 5, today).map(function (d) {
+        var cd = DFC.today(d.createdAt);
+        return { id: d.id, no: d.no, title: String(d.title == null ? '' : d.title), assignee: String(d.assignee || ''), projectId: d.projectId, age: cd ? Math.max(0, DRC.daysBetween(cd, today)) : null };
+      })
+    };
+  }
+
   function summary(rows, pid, today) {
     var P = bundle(rows, pid), latest = latestDate(P.reports);
     var idle = {}, pcts = latest ? sysPcts(P, latest, false, idle) : {};
@@ -193,7 +209,7 @@
 
   var DASH = {
     bundle: bundle, reportAt: reportAt, sysPctAt: sysPctAt, projectPctAt: projectPctAt, delta7: delta7, weeklySeries: weeklySeries,
-    latestDate: latestDate, manpower: manpower, docStatus: docStatus, openIssues: openIssues, summary: summary, kindName: kindName
+    latestDate: latestDate, manpower: manpower, docStatus: docStatus, openIssues: openIssues, defects: defects, summary: summary, kindName: kindName
   };
   if (typeof module === 'object' && module.exports) module.exports = DASH;
   else root.DASH = DASH;

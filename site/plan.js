@@ -1173,9 +1173,11 @@
       beforeSignOut: async function () { if (S.dirty || S.saving) await flush(); return !(S.dirty || S.saving); },
       afterSignOut: function () { leaving = true; location.reload(); }
     });
-    $('#homelink').addEventListener('click', function (e) {   // หน้าแรก: save pending edits first
-      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   // new tab / window: this page stays open
-      e.preventDefault(); leaveTo(this.getAttribute('href'));
+    ['#homelink', '#defectlink'].forEach(function (sel) {   // หน้าแรก / Defect: save pending edits first
+      $(sel).addEventListener('click', function (e) {
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   // new tab / window: this page stays open
+        e.preventDefault(); leaveTo(this.getAttribute('href'));
+      });
     });
     window.addEventListener('beforeunload', function (e) {   // unsaved edits (autosave waits DEBOUNCE_MS): ask first
       if (leaving || !(S.dirty || S.saving)) return;

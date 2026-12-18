@@ -1,5 +1,5 @@
 /* Meeting dashboard (dashboard.html) on the Google backend (GDB, site/gdb.js) — READ ONLY: it only subscribes
- * (onSnapshot) to projects, doclog, x_daily, x_issues and x_drcfg and never adds, sets, updates or deletes.
+ * (onSnapshot) to projects, doclog, x_daily, x_issues, x_drcfg and (server with whoami.defectApi only) defects and never adds, sets, updates or deletes.
  * Every number comes from dash-core.js (DASH), whose % come from dr-core.js (DRC) — the Daily Report's numbers.
  * Snapshots (gdb.js polling) repaint in place: a section is redrawn only when what it shows (or its size) changed.
  */
@@ -14,12 +14,12 @@
 
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var today = function () { return new Date().toLocaleDateString('sv-SE'); };
   var thSort = function (a, b) { return String(a).localeCompare(String(b), 'th'); };
   function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var S = { me: null, pid: '', rows: {}, loaded: {}, err: {}, net: 'ok', snapAt: null, broken: false };
+  var DFCOL = 'defects';                                  // x_defects through the normal list/subscription; only on a server with whoami.defectApi
+  var S = { me: null, pid: '', rows: {}, loaded: {}, err: {}, net: 'ok', snapAt: null, broken: false, defects: [], defLoaded: false };
   // err: collection -> its last load error (until it loads); net: GDB.status(); snapAt: time of the last snapshot (Date);
   // broken: the last render threw
   COLS.forEach(function (c) { S.rows[c] = []; S.loaded[c] = false; });
@@ -186,6 +186,64 @@
       kpi('k_iss', { count: iss.count, max: iss.maxAge == null ? '' : iss.maxAge }, v4, 'ปัญหาค้าง', d4);
   }
 
+
+  /* ---------------- Defect row ---------------- */
+  var DF_C = { opened: '#338ced', closed: DFC.STATUS.closed.color };   // blue (not a status colour) + the DFC closed green: dataviz validator on #241A10 passes (CVD deutan 22.7, tritan 5.4 with the gap + legend)
+  function dfLink(pid, q) { return 'defect.html?' + (pid && pid !== ALL ? 'project=' + encodeURIComponent(pid) + '&' : '') + q; }
+  function weeksChart(host, weeks) {
+    var z = size(host);
+    paint('dfweeks', JSON.stringify([weeks, z]), function () {
+      var W = z.W, H = z.H;
+      if (W < 40 || H < 40) { host.innerHTML = ''; return; }
+      var s = svgIn(host, W, H), m = { l: 28, r: 4, t: 8, b: 22 }, mx = Math.max(1, Math.max.apply(null, weeks.map(function (w) { return Math.max(w.opened, w.closed); })));
+      var top = Math.max(4, Math.ceil(mx / 2) * 2), pw = (W - m.l - m.r) / weeks.length, bw = Math.max(4, Math.min(22, (pw - 10) / 2 - 1)), y = function (v) { return m.t + (H - m.t - m.b) * (1 - v / top); };
+      [0, top / 2, top].forEach(function (v) {
+        el('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: C.line, 'stroke-width': 1 }, s);
+        el('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', fill: C.mute, 'font-size': 12 }, s).textContent = v;
+      });
+      weeks.forEach(function (w, i) {
+        var cx = m.l + pw * (i + 0.5), g = el('g', { 'class': 'wk', 'data-week': w.week, 'data-opened': w.opened, 'data-closed': w.closed }, s);
+        [['opened', -bw - 1], ['closed', 1]].forEach(function (b) {
+          var v = w[b[0]], h = Math.max(0, (H - m.b) - y(v));
+          if (v > 0) el('rect', { 'class': 'b_' + b[0], x: cx + b[1], y: y(v), width: bw, height: h, rx: Math.min(4, bw / 2), fill: DF_C[b[0]] }, g);
+        });
+        if ((weeks.length - 1 - i) % (pw < 52 ? 2 : 1) === 0) el('text', { x: cx, y: H - 6, 'text-anchor': 'middle', fill: C.mute, 'font-size': 12 }, g).textContent = thDate(w.week);   // from the newest week back, every other one when narrow
+        var hit = el('rect', { x: cx - pw / 2, y: m.t, width: pw, height: H - m.t - m.b, fill: 'transparent' }, g);
+        hover(hit, 'สัปดาห์ ' + esc(thDate(w.week)) + '<br>เปิดใหม่ <b>' + w.opened + '</b> · ปิดแล้ว <b>' + w.closed + '</b>');
+      });
+    });
+  }
+  function paintDefects(t) {
+    var sec = $('#dfrow');
+    var on = !!(GDB.defects && GDB.defects.supported()) && S.defLoaded;   // old server: no defect parts at all
+    var pid = S.pid, ids = pid === ALL ? projects().map(function (p) { return p.id; }) : pid, d = on ? DASH.defects(S.defects, ids, t) : null;
+    sec.hidden = !on || !d.total;                         // nothing logged for this selection: no empty row taking the charts' height
+    document.body.classList.toggle('hasdf', !sec.hidden);
+    if (sec.hidden) return;
+    var ST = DFC.STATUS, link = function (q) { return 'href="' + esc(dfLink(pid, q)) + '"'; };
+    var nums = [['open', d.open, 'เปิดอยู่', ST.open.color, 'status=open'], ['fixed', d.fixed, 'แก้แล้ว', ST.fixed.color, 'status=fixed'],
+      ['closedwk', d.closedWeek, 'ปิดสัปดาห์นี้', ST.closed.color, null], ['over', d.overdue, 'เกินกำหนด', ST.open.color, 'status=open&overdue=1']];
+    setHtml($('#df_nums'), nums.map(function (n) {     // closed this week has no filter on the Defect page: a plain tile, not a link that would show other rows
+      var inner = '<b style="color:' + n[3] + '">' + n[1] + '</b><span>' + n[2] + '</span>';
+      return n[4] ? '<a class="' + n[0] + '" id="dfn_' + n[0] + '" data-n="' + n[1] + '" ' + link(n[4]) + '>' + inner + '</a>'
+        : '<div class="dfa ' + n[0] + '" id="dfn_' + n[0] + '" data-n="' + n[1] + '">' + inner + '</div>';
+    }).join(''));
+    setHtml($('#df_old'), d.oldest.length ? d.oldest.map(function (x) {
+      return '<li data-no="' + esc(x.no) + '"><a href="' + esc(dfLink(x.projectId, 'status=open')) + '"><span class="no">' + esc(x.no || 'D-?') + '</span><span class="txt" title="' + esc(x.title) + '">' + esc(x.title) + '</span>' +
+        '<span class="who">' + esc(x.assignee || 'ยังไม่ระบุ') + '</span><span class="age">' + (x.age == null ? '' : x.age + ' วัน') + '</span></a></li>';
+    }).join('') : '<li class="ok"><span class="txt" style="color:var(--mute)">ไม่มี defect ค้าง</span></li>');
+    weeksChart($('#df_weeks'), d.weeks);
+  }
+
+  /** the defect row took height: the ปัญหาค้าง list shows the rows that fit (the sub line says n จาก m) */
+  function fitIssues() {
+    var ul = $('#issues'), li = [].slice.call(ul.children);
+    li.forEach(function (x) { x.hidden = false; });
+    if ($('#dfrow').hidden) return;                       // no defect row: every row shows (as before)
+    var H = ul.clientHeight, shown = li.filter(function (x) { x.hidden = x.offsetTop + x.offsetHeight > H + 1; return !x.hidden; }).length;
+    if (shown < li.length && shown) setHtml($('#iss_sub'), esc(shown + ' จาก ' + li.length + ' เรื่อง · เรียงตามจำนวนวัน'));
+  }
+
   /* ---------------- views ---------------- */
   function renderProject(t) {
     var o = DASH.summary(S.rows, S.pid, t);
@@ -266,16 +324,18 @@
     paintErr();
     if (!ready()) return;
     pickPid();
-    var all = S.pid === ALL, t = today();
+    var all = S.pid === ALL, t = DFC.today();           // one today (Asia/Bangkok) for every number on the page
     var opts = '<option value="' + ALL + '">ทุกโปรเจกต์</option>' + projects().map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name || p.id) + '</option>'; }).join('');
     var sel = $('#proj');
     if (sel.innerHTML !== opts) sel.innerHTML = opts;
     if (sel.value !== S.pid) sel.value = S.pid;
     $('#kpis').hidden = false;
     $('#charts').hidden = all; $('#projs').hidden = !all;
+    paintDefects(t);
     var o = all ? renderAll(t) : renderProject(t);
     var name = all ? 'ทุกโปรเจกต์' : projName(S.pid);
     if ($('#projname').textContent !== name) $('#projname').textContent = name;
+    if (!all) fitIssues();
     $('#wnote').hidden = !o.weighted;
     var asof = o.latest ? 'ข้อมูลถึง ' + thDate(o.latest, true) : 'ยังไม่มีรายงาน';
     if ($('#asof').textContent !== asof) $('#asof').textContent = asof;
@@ -285,6 +345,12 @@
   function subscribe() {
     if (subscribed) return;
     subscribed = true;
+    if (GDB.defects && GDB.defects.supported()) {
+      DB.collection(DFCOL).onSnapshot(function (snap) {
+        S.defects = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data() || {}); });
+        S.defLoaded = true; render();
+      }, function () {});                                 // a failure just leaves the Defect row out
+    }
     COLS.forEach(function (c) {
       DB.collection(c).onSnapshot(function (snap) {
         S.rows[c] = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data() || {}); });
@@ -304,7 +370,7 @@
   var rz = null;
   window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(render, 120); });
   // label widths are measured (fit): redraw the charts once Sarabun has loaded
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { delete SIG.line; delete SIG.bars; delete SIG.tests; render(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { delete SIG.line; delete SIG.bars; delete SIG.tests; delete SIG.dfweeks; render(); });
 
   /* ---------------- sign-in (same gate as dr.html) ---------------- */
   var UI = { gate: null, bar: null, done: new WeakSet() };
@@ -366,7 +432,7 @@
       if (ev === 'expired') { bar(true); return; }
       if (ev === 'denied') {
         subscribed = false; S.me = null; bar(false);
-        COLS.forEach(function (c) { S.loaded[c] = false; });
+        COLS.forEach(function (c) { S.loaded[c] = false; }); S.defLoaded = false;
         gate(true, 'บัญชีนี้ยังไม่ได้รับอนุญาต — ติดต่อผู้ดูแล', true);
       }
     });
